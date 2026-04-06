@@ -1,0 +1,1475 @@
+﻿forward
+global type w_sudoku from window
+end type
+type cb_step from commandbutton within w_sudoku
+end type
+type cb_help from commandbutton within w_sudoku
+end type
+type cb_clear from commandbutton within w_sudoku
+end type
+type cb_load from commandbutton within w_sudoku
+end type
+type cb_save from commandbutton within w_sudoku
+end type
+type cb_solve from commandbutton within w_sudoku
+end type
+type cb_start from commandbutton within w_sudoku
+end type
+type r_1 from rectangle within w_sudoku
+end type
+type ln_1 from line within w_sudoku
+end type
+type ln_2 from line within w_sudoku
+end type
+type ln_3 from line within w_sudoku
+end type
+type ln_4 from line within w_sudoku
+end type
+type ln_5 from line within w_sudoku
+end type
+type ln_6 from line within w_sudoku
+end type
+type ln_7 from line within w_sudoku
+end type
+type ln_8 from line within w_sudoku
+end type
+type ln_9 from line within w_sudoku
+end type
+type ln_10 from line within w_sudoku
+end type
+type ln_11 from line within w_sudoku
+end type
+type ln_12 from line within w_sudoku
+end type
+type ln_13 from line within w_sudoku
+end type
+type ln_14 from line within w_sudoku
+end type
+type ln_15 from line within w_sudoku
+end type
+type ln_16 from line within w_sudoku
+end type
+end forward
+
+global type w_sudoku from window
+integer width = 2578
+integer height = 2124
+boolean titlebar = true
+string title = "Sudoku Solver"
+boolean controlmenu = true
+boolean minbox = true
+boolean maxbox = true
+boolean resizable = true
+long backcolor = 16777215
+string icon = "AppIcon!"
+boolean center = true
+event ue_tabpressed pbm_keydown
+event ue_char pbm_char
+event ue_key pbm_keydown
+cb_step cb_step
+cb_help cb_help
+cb_clear cb_clear
+cb_load cb_load
+cb_save cb_save
+cb_solve cb_solve
+cb_start cb_start
+r_1 r_1
+ln_1 ln_1
+ln_2 ln_2
+ln_3 ln_3
+ln_4 ln_4
+ln_5 ln_5
+ln_6 ln_6
+ln_7 ln_7
+ln_8 ln_8
+ln_9 ln_9
+ln_10 ln_10
+ln_11 ln_11
+ln_12 ln_12
+ln_13 ln_13
+ln_14 ln_14
+ln_15 ln_15
+ln_16 ln_16
+end type
+global w_sudoku w_sudoku
+
+type prototypes
+Function UnsignedLong GetLastError() Library "Kernel32.dll"
+
+Function UnsignedLong FormatMessage( &
+  UnsignedLong dwFlags, &
+  Long lpSource, &
+  UnsignedLong dwMessageId, &
+  UnsignedLong dwLanguageId, &
+  Ref String lpBuffer, &
+  UnsignedLong nSize, &
+  Long Arguments) Library "Kernel32.dll" Alias for "FormatMessageW" 
+
+Function long ShellExecute( long hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, integer nShowCmd ) &
+	Library "shell32.dll" alias for "ShellExecuteW"
+
+Subroutine Sleep(long dwMilliseconds) Library "kernel32.dll"
+end prototypes
+
+type variables
+int liXpositions[] = { 9, 279,549,823,1093,1367,1641,1911,2181 }
+int liYpositions[] = { 8, 208, 404, 604, 800, 996, 1196, 1392, 1588 }
+
+u_square iuSquares[9, 9] // first index is row, 2nd is column
+u_square iuColumns[9, 9] // first index is column, 2nd is row
+u_square iuBoxes[9, 9] // first index is which 9x9 box of squares, 2nd is square within that
+
+// indexes for determining which array to use when doing actions that can be done on any of the above three 9x9 arrays
+constant int ROW_TYPE 	= 1
+constant int COL_TYPE		= 2
+constant int BOX_TYPE		= 3
+
+int iiClickedRow, iiClickedCol
+
+// Values we use for the aFlag arg in GetFileOpen/SaveName
+constant int OFN_EXPLORER = 2
+constant int OFN_FILEMUSTEXIST = 4
+constant int OFN_NOCHANGEDIR = 7
+constant int OFN_OVERWRITEPROMPT = 14
+
+String isSaveFile // full pathname of any previously-saved file with the Save button
+
+constant UnsignedLong FORMAT_MESSAGE_FROM_SYSTEM = 4096 // used with external method FormatMessage
+
+boolean ibStarted // have we clicked the Start button (and not done a Clear) - locks original results
+boolean ibStepping // are we working step by step with messages after every step
+boolean ibDoingBacktrackingSolve // are we doing the backtracking solving?
+
+// used in backtracking:
+u_square iuUnsolvedSquares[] // all unsolved squares
+int iiUnsolvedIndex // index in unsolvedSquares of where we are working currently
+ 
+
+end variables
+
+forward prototypes
+public subroutine wf_rowcol_to_box (integer airow, integer aicol, ref integer aiboxnum, ref integer aiboxpos)
+public function boolean wf_check_allowed_result (integer airow, integer aicol, string asdigit, boolean abverbose)
+public subroutine wf_reset_backcolors ()
+public subroutine wf_bubble_result (integer airow, integer aicol, string asdigit)
+public function string wf_get_last_error_message ()
+public subroutine wf_prepare_for_solve ()
+public subroutine wf_get_array_of_type (integer aitype, ref u_square aarray[9, 9])
+public function boolean wf_solve_singleton_squares (ref boolean abnonepossible)
+public function boolean wf_solve_row_col_box (ref u_square auarray[9, 9], integer aifirstindex, integer aidigit)
+public function boolean wf_solve_rows_cols_boxes (ref boolean abstop, ref boolean abnonepossible)
+public function boolean wf_is_puzzle_solved ()
+public subroutine wf_full_solve ()
+public subroutine wf_clear_selection ()
+public function boolean wf_handle_navigation_keys (keycode key, unsignedlong keyflags)
+public subroutine wf_backtrack_solver ()
+public function boolean wf_any_unsolvable ()
+public function boolean wf_main_solve_steps (ref boolean abdone, ref boolean abstop, ref boolean abnonepossible)
+end prototypes
+
+public subroutine wf_rowcol_to_box (integer airow, integer aicol, ref integer aiboxnum, ref integer aiboxpos);// Convert a row and column number to a box number and box position - both values 1 to 9.
+// Box number 1 is the top-left 9 squares, box 2 is the top-centre 9, box 3 is the top-right 9, box 4 is the middle-left 9, etc.
+// Box position is the sequential position 1-9 within the box
+
+int liRowPart, liColPart
+
+// first calc the box number from two parts
+liRowPart = Int((aiRow + 2) / 3) // gives 1, 2 or 3 for top 3 rows, centre 3 rows, and bottom 3 rows respectively
+liColPart   = Int((aiCol   + 2) / 3) // gives 1, 2 or 3 for left 3 columns, middle 3 columns, or right 3 columns respectively
+
+aiBoxNum = (liRowPart - 1) * 3 + liColPart
+
+// now calc the position within the box from two parts
+liRowPart = (Mod(aiRow - 1, 3) + 1) * 3 - 2 // gives 1 for rows 1, 4 and 7, 4 for rows 2, 5 and 8, and 7 for rows 3, 6 and 9
+liColPart   = (Mod(aiCol - 1, 3) + 1) // gives 1 for columns 1, 4 and 7, 2 for cols 2, 5 and 8, and 3 for cols 3, 6 and 9
+
+aiBoxPos = liRowPart + (liColPart - 1)
+end subroutine
+
+public function boolean wf_check_allowed_result (integer airow, integer aicol, string asdigit, boolean abverbose);// Check whether asDigit is a valid result in the square aiRow, aiCol - i.e. it isn't already present in that square's row, column or 
+// 3x3 box.
+// If abVerbose, give a message if it's not allowed.
+// Return TRUE if it's allowed, FALSE if not
+
+int i
+u_square lSquare, lBoxSquare
+
+if asDigit = "" then return TRUE // clearing is always allowed
+
+// check in this row
+for i = 1 to 9
+	lSquare = iuSquares[aiRow, i]
+	if i <> aiCol and lSquare.ibResultVisible and lSquare.st_result.Text = asDigit then
+		if abVerbose then
+			MessageBox("Sudoku", "You cannot put a " + asDigit + " in this square, because it already occurs in another " + &
+													 	"square in the same row.")
+		end if
+		return FALSE
+	end if
+next
+
+// check in this column
+for i = 1 to 9
+	lSquare = iuSquares[i, aiCol]
+	if i <> aiRow and lSquare.ibResultVisible and lSquare.st_result.Text = asDigit then
+		if abVerbose then
+			MessageBox("Sudoku", "You cannot put a " + asDigit + " in this square, because it already occurs in another " + &
+													 	"square in the same column.")
+		end if
+		return FALSE
+	end if
+next
+
+// check in this 3x3 box
+lSquare = iuSquares[aiRow, aiCol]
+for i = 1 to 9
+	lBoxSquare = iuBoxes[lSquare.iiBox, i]
+	if lBoxSquare.iiRow <> aiRow and lBoxSquare.iiCol <> aiCol and lBoxSquare.ibResultVisible and &
+			lBoxSquare.st_result.Text = asDigit then
+		if abVerbose then
+			MessageBox("Sudoku", "You cannot put a " + asDigit + " in this square, because it already occurs in another " + &
+													 	"square in the same 3 x 3 box.")
+		end if
+		return FALSE
+	end if
+next
+
+return TRUE // it's OK!
+end function
+
+public subroutine wf_reset_backcolors ();// Reset the colours on all squares to the standard buttonface or white
+
+int row, col
+
+for row = 1 to 9
+	for col = 1 to 9
+		iuSquares[row, col].uf_reset_color()
+	next
+next
+end subroutine
+
+public subroutine wf_bubble_result (integer airow, integer aicol, string asdigit);// After enter a valid result digit asDigit in square aiRow, aiCol, bubble it out: remove it from the 
+// 1-9 digits that are considered possible in all other squares in its row, column and block
+
+int liDigit
+int i
+u_square lSquare, lBoxSquare
+StaticText lSt
+
+liDigit = Integer(asDigit)
+
+if asDigit = "" then return // no effect
+
+// check in this row
+for i = 1 to 9
+	lSquare = iuSquares[aiRow, i]
+	if i <> aiCol then
+		lSquare.uf_set_possible(liDigit, IMPOSSIBLE)
+	end if
+next
+
+// check in this column
+for i = 1 to 9
+	lSquare = iuSquares[i, aiCol]
+	if i <> aiRow then
+		lSquare.uf_set_possible(liDigit, IMPOSSIBLE)
+	end if
+next
+
+// check in this 3x3 box
+lSquare = iuSquares[aiRow, aiCol]
+for i = 1 to 9
+	lBoxSquare = iuBoxes[lSquare.iiBox, i]
+	if lBoxSquare.iiRow <> aiRow and lBoxSquare.iiCol <> aiCol then
+		lBoxSquare.uf_set_possible(liDigit, IMPOSSIBLE)
+	end if
+next
+
+
+end subroutine
+
+public function string wf_get_last_error_message ();// Return the text for the last operating system error message
+
+ULong lulRet, lulError
+String lsMsg
+
+lulError = GetLastError()
+lsMsg = Space(500)
+
+lulRet = FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, 0, lulError, 0, lsMsg, 500, 0)
+if lulRet = 0 then
+	return "Unknown error"
+else
+	return lsMsg
+end if
+
+end function
+
+public subroutine wf_prepare_for_solve ();// Prepare for solving the puzzle by re-bubbling all results in squares across their rows, down their columns, and in their boxes.
+
+int row, col
+u_square lSquare
+
+this.SetRedraw(FALSE)
+
+// First reset all squares with digits in them (or that are empty)
+for row = 1 to 9
+	for col = 1 to 9
+		lSquare = iuSquares[row, col]
+		if NOT (lSquare.ibResultVisible and lSquare.st_result.text > "") then
+			lSquare.uf_clear_all()
+			lSquare.uf_show_digits()
+		end if
+	next
+next
+
+// Now bubble out all values in squares with results
+for row = 1 to 9
+	for col = 1 to 9
+		lSquare = iuSquares[row, col]
+		if lSquare.ibResultVisible and lSquare.st_result.text > "" then
+			wf_bubble_result(row, col, lSquare.st_result.text)
+		end if
+	next
+next
+
+this.SetRedraw(TRUE)
+
+
+end subroutine
+
+public subroutine wf_get_array_of_type (integer aitype, ref u_square aarray[9, 9]);CHOOSE CASE aiType
+	CASE ROW_TYPE
+		aArray = iuSquares
+	CASE COL_TYPE
+		aArray = iuColumns
+	CASE BOX_TYPE
+		aArray = iuBoxes
+	CASE ELSE
+		MessageBox("Sudoku", "Internal error: wf_get_array_of_type called with invalid type argument.")
+END CHOOSE
+
+end subroutine
+
+public function boolean wf_solve_singleton_squares (ref boolean abnonepossible);// Solve any squares showing the 1-9 digits, where only one of those digits is bold (i.e. possible).
+// Also set abNonePossible and return FALSE if you hit a square with no possible values (can occur when doing backtracking).
+// Return whether or not any squares were solved.
+
+boolean lbSolvedOne
+int row, col, i, numVisible, visibleOne
+u_square lSquare
+
+abNonePossible = FALSE
+
+for row = 1 to 9
+	for col = 1 to 9
+		lSquare = iuSquares[row, col]
+		if NOT lSquare.ibDigitsVisible then CONTINUE
+		numVisible = 0
+		visibleOne = 0
+		for i = 1 to 9
+			if lSquare.uf_is_possible(i) then
+				numVisible += 1
+				if numVisible > 1 then EXIT
+				visibleOne = i
+			end if
+		next
+		if numVisible = 1 then
+			lSquare.TriggerEvent("ue_bnclicked")
+			lSquare.uf_set_result(String(visibleOne), SOLVED)
+			if ibStepping then 
+				sleep(500)
+			elseif NOT ibDoingBacktrackingSolve then 
+				sleep(200)
+			end if
+			lbSolvedOne = TRUE
+		elseif numVisible = 0 then
+			abNonePossible = TRUE
+			return FALSE
+		end if
+	next
+next
+
+return lbSolvedOne
+end function
+
+public function boolean wf_solve_row_col_box (ref u_square auarray[9, 9], integer aifirstindex, integer aidigit);// When passed in an array where the first index is rows, columns, or boxes, work through row/col/box number aiFirstIndex,
+// looking for an unsolved square where the digit aiDigit only occurs in one of the 9 squares, and if found, solve it.
+// Return whether or not anything was solved.
+
+boolean lbSolvedOne
+int secondIndex, numOccurrences, occurrenceIndex
+u_square lSquare
+StaticText lSt
+
+numOccurrences = 0
+occurrenceIndex = 0
+for secondIndex = 1 to 9
+	lSquare = auArray[aiFirstIndex, secondIndex]
+	if NOT lSquare.ibDigitsVisible then CONTINUE
+	if lSquare.uf_is_possible(aiDigit) then
+		numOccurrences++
+		if numOccurrences > 1 then EXIT
+		occurrenceIndex = secondIndex
+	end if
+next
+if numOccurrences = 1 then
+	lSquare = auArray[aiFirstIndex, occurrenceIndex]
+	lSquare.TriggerEvent("ue_bnclicked")
+	lSquare.uf_set_result(String(aiDigit), SOLVED)
+	if ibStepping then 
+		sleep(500)
+	elseif NOT ibDoingBacktrackingSolve then 
+		sleep(200)
+	end if
+	lbSolvedOne = TRUE
+end if
+
+return lbSolvedOne
+end function
+
+public function boolean wf_solve_rows_cols_boxes (ref boolean abstop, ref boolean abnonepossible);// For all rows, all columns, and all boxes, look for an unsolved digit in that row/col/box that only occurs once, and solve it.
+// If you hit a square with no digits possible, set abNonePossible to TRUE and return FALSE
+// Return whether any were solved.
+// Set abStop to true if you are stepping, you give progress message, and they ask to stop.
+
+boolean lbSolvedAny
+int firstIndex, i
+
+abStop = FALSE
+
+for firstIndex = 1 to 9
+	for i = 1 to 9
+		lbSolvedAny = lbSolvedAny OR wf_solve_row_col_box(iuSquares, firstIndex, i)
+	next
+	if NOT wf_is_puzzle_solved() and ibStepping then
+		if MessageBox("Sudoku", "Did step to solve any squares where one digit was only possible in one square of row " + &
+									String(firstIndex) + ".~n~nContinue stepping?", Information!, YesNo!) <> 1 then 
+			abStop = TRUE
+			return lbSolvedAny
+		end if
+	end if
+next
+
+if ibDoingBacktrackingSolve then
+	if wf_any_unsolvable() then
+		abNonePossible = TRUE
+		return lbSolvedAny
+	end if
+end if
+
+for firstIndex = 1 to 9
+	for i = 1 to 9
+		lbSolvedAny = lbSolvedAny OR wf_solve_row_col_box(iuColumns, firstIndex, i)
+	next
+	if NOT wf_is_puzzle_solved() and ibStepping then
+		if MessageBox("Sudoku", "Did step to solve any squares where one digit was only possible in one square of column " + &
+									String(firstIndex) + ".~n~nContinue stepping?", Information!, YesNo!) <> 1 then 
+			abStop = TRUE
+			return lbSolvedAny
+		end if
+	end if
+next
+
+if ibDoingBacktrackingSolve then
+	if wf_any_unsolvable() then
+		abNonePossible = TRUE
+		return lbSolvedAny
+	end if
+end if
+
+for firstIndex = 1 to 9
+	for i = 1 to 9
+		lbSolvedAny = lbSolvedAny OR wf_solve_row_col_box(iuBoxes, firstIndex, i)
+	next
+	if NOT wf_is_puzzle_solved() and ibStepping then
+		if MessageBox("Sudoku", "Did step to solve any squares where one digit was only possible in one square of 3x3 box " + &
+									String(firstIndex) + " (counting across the boxes then down).~n~nContinue stepping?", Information!, YesNo!) <> 1 then 
+			abStop = TRUE
+			return lbSolvedAny
+		end if
+	end if
+next
+
+if ibDoingBacktrackingSolve then
+	if wf_any_unsolvable() then
+		abNonePossible = TRUE
+//		return lbSolvedAny // happens after this regardless
+	end if
+end if
+
+return lbSolvedAny
+
+end function
+
+public function boolean wf_is_puzzle_solved ();// Return whether or not the puzzle is solved
+
+int row, col
+u_square lSquare
+
+for row = 1 to 9
+	for col = 1 to 9
+		lSquare = iuSquares[row, col]
+		if NOT (lSquare.ibResultVisible and lSquare.st_result.Text > "") then 
+			return FALSE
+		end if
+	next
+next
+
+return TRUE
+end function
+
+public subroutine wf_full_solve ();// Follow a bunch of steps to solve the puzzle.
+// Optionally stop between each step with messages, if stepping.
+
+wf_prepare_for_solve()
+
+if ibStepping then
+	if MessageBox("Sudoku", "Did preparation step - reset possible and impossible digits based on currently solved squares." + &
+								"~n~nContinue stepping?", Information!, YesNo!) <> 1 then return
+end if
+
+boolean lbSolvedSomething, lbDone, lbStop, lbNonePossible
+
+wf_main_solve_steps(REF lbDone, REF lbStop, REF lbNonePossible)
+
+if NOT (lbDone or lbStop) then
+	if MessageBox("Sudoku", "Sorry, the simple solving rules in this program were not able to completely solve the puzzle.~n~n" + &
+								"Would you like to have the program use its potentially slow approach of trying all remaining possibilities?", &
+								Question!, YesNo!) = 1 then
+		ibDoingBacktrackingSolve = TRUE
+		ibStepping = FALSE
+		wf_backtrack_solver()
+	else
+		MessageBox("Sudoku", "You can try solving the rest of it manually.")
+	end if
+end if
+
+if wf_is_puzzle_solved() then
+	MessageBox("Sudoku", "The puzzle has been successfully solved.")
+end if
+
+
+end subroutine
+
+public subroutine wf_clear_selection ();// Clear the selected colour in whichever square (if any) is currently highlighted
+
+if iiClickedRow > 0 and iiClickedCol > 0 then
+	iuSquares[iiClickedRow, iiClickedCol].uf_reset_color()
+end if
+
+end subroutine
+
+public function boolean wf_handle_navigation_keys (keycode key, unsignedlong keyflags);// Handle moves from the navigation keys.
+// Return TRUE if a navigation key was pressed, FALSE otherwise.
+
+int newRow, newCol
+
+newRow = iiClickedRow
+newCol   = iiClickedCol
+
+CHOOSE CASE key
+// handle navigation through the squares with tab and shift-tab
+	CASE KeyTab!
+		if keyFlags = 0 then
+			newCol++
+			if newCol > 9 then
+				newCol = 1
+				newRow++
+				if newRow > 9 then
+					newRow = 1
+				end if
+			end if
+		elseif keyFlags = 1 /* shifted */ then
+			newCol --
+			if newCol < 1 then
+				newCol = 9
+				newRow --
+				if newRow < 1 then
+					newRow = 9
+				end if
+			end if
+		else
+			return TRUE
+		end if
+		iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		return TRUE
+
+	// handle the 4 arrow keys
+	CASE KeyDownArrow!
+		if newRow < 9 then
+			newRow++
+			iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		else
+			beep(1)
+		end if
+		return TRUE
+
+	CASE KeyUpArrow!
+		if newRow > 1 then
+			newRow --
+			iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		else
+			beep(1)
+		end if
+		return TRUE
+
+	CASE KeyLeftArrow!
+		if newCol > 1 then
+			newCol --
+			iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+//		else
+//			beep(1)
+		end if
+		return TRUE
+
+	CASE KeyRightArrow!
+		if newCol < 9 then
+			newCol++
+			iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		else
+			beep(1)
+		end if
+		return TRUE
+		
+	// PgUp/PgDn go to top or bottom
+	CASE KeyPageUp!
+		newRow = 1
+		iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		return TRUE
+
+	CASE KeyPageDown!
+		newRow = 9
+		iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		return TRUE
+		
+	// Home/End go to left/right edge
+	CASE KeyHome!
+		newCol = 1
+		iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		return TRUE
+		
+	CASE KeyEnd!
+		newCol = 9
+		iuSquares[newRow, newCol].TriggerEvent("ue_bnclicked")
+		return TRUE
+
+END CHOOSE
+
+return FALSE
+end function
+
+public subroutine wf_backtrack_solver ();/* Backtracking solver for cases when the usual techniques (wf_solve_singleton_squares and wf_solve_rows_cols_boxes) 
+ * aren't sufficient.
+ * 
+ * Algorithm:
+ *
+ * 1) First memorize the still-allowed digits in all unsolved squares and the list of unsolved squares.
+ * 2) Make the first unsolved square the current working square.
+ * 3) For the current working square, try solving with its first allowed digit, bubble that out, and do wf_solve_singleton_squares 
+ *      and wf_solve_rows_cols_boxes as much as possible, making sure that no squares are left with no solution. 
+ *	 4) If a subsequent square was left with no solution after (3):
+ *     a) If there's another allowed digit in this square, restore the memorized allowed digits in all further squares, try solving with
+ *         the next unsolved digit in this square, and continue as at the start of (3) here.
+ *     b) If there are no further allowed digits in this square, backtrack to the previous unsolved square, 
+ *         then continue at (3).
+ * 5) If there were no squares left with no solution after (3), but it's not solved, move on to the next unsolved square,
+ *     and continue at (3).
+ */
+ 
+int row, col, i, j, stackPointer
+int backtrackingStack[] // stack of indices in iuUnsolvedSquares that we are working on
+u_square lSquare, luEmpty[]
+boolean lbSolvedSomething, lbDone, lbStop, lbNonePossible
+time t1, t2
+
+t1 = Now()
+ibDoingBacktrackingSolve = TRUE
+iuUnsolvedSquares = luEmpty
+iiUnsolvedIndex = 0
+
+// Step 1: Store the array of unsolved, and have each of them store its array of possibles
+for row = 1 to 9
+	for col = 1 to 9
+		 if iuSquares[row, col].ibDigitsVisible then
+			 iiUnsolvedIndex++
+			 iuUnsolvedSquares[iiUnsolvedIndex] = iuSquares[row, col]
+			 iuUnsolvedSquares[iiUnsolvedIndex].uf_record_possibles()
+		 end if
+	 next
+next
+ 
+// Step 2, start at first unsolved square
+iiUnsolvedIndex = 1
+backtrackingStack[1] = 1
+stackPointer = 1
+ 
+STEP_3:
+// Step 3: Choose the first (or next) or next digit in the square iiUnsolvedIndex, and work from there
+lSquare = iuUnsolvedSquares[iiUnsolvedIndex]
+lSquare.possiblesIndex++
+if lSquare.possiblesIndex > UpperBound(lSquare.possibles) then
+	MessageBox("Sudoku", "Stopping the harder solving of the puzzle; encountered an error.~n~n" + &
+							 "The square where the error was, is at row " + String(lSquare.iiRow) + " and column " + String(lSquare.iiCol) + ".")
+	return
+end if
+i = lSquare.possibles[lSquare.possiblesIndex]
+// Clear anything after this square so we aren't reusing prior results from previous passes
+for j = iiUnsolvedIndex + 1 to UpperBound(iuUnsolvedSquares)
+	if iuUnsolvedSquares[j].ibResultVisible and NOT iuUnsolvedSquares[j].ibIsOriginal then
+		iuUnsolvedSquares[j].uf_show_digits()
+	end if
+	iuUnsolvedSquares[j].uf_reset_possibles()
+next
+// bubble out any solved values prior to this one
+for j = 1 to iiUnsolvedIndex - 1
+	wf_bubble_result(iuUnsolvedSquares[j].iiRow, iuUnsolvedSquares[j].iiCol, iuUnsolvedSquares[j].st_result.text)
+next
+// Set the value and bubble it out
+lSquare.uf_set_result(String(i), SOLVED)
+
+// Do the regular solving steps. Note that because we are not stepping, lbStop cannot be set, so we don't check it.
+wf_main_solve_steps(REF lbDone, REF lbStop, REF lbNonePossible)
+if lbDone then
+	t2 = Now()
+	MessageBox("Sudoku", "The slow approach to the solving the rest of this harder puzzle took " + String(SecondsAfter(t1, t2)) + &
+							" seconds.")
+	return
+end if
+
+// Step 4: check if none possible
+if lbNonePossible then
+	// (4) (a) move to next possible unsolved digit in this square, if there is one, with Step 3 clearing results after that
+	if lSquare.possiblesIndex < UpperBound(lSquare.possibles) then
+		goto STEP_3
+	else
+		// (4) (b) backtrack to previous square in the stack if possible
+		if stackPointer > 1 then
+			stackPointer --
+			iiUnsolvedIndex = backtrackingStack[stackPointer]
+			goto STEP_3
+		end if
+	end if
+else
+	// Step 5: there are possibles after the digit we tried; move on to next unsolved square and try things
+	for j = iiUnsolvedIndex + 1 to UpperBound(iuUnsolvedSquares)
+		if iuUnsolvedSquares[j].ibDigitsVisible then
+			iiUnsolvedIndex = j
+			stackPointer = UpperBound(backtrackingStack) + 1
+			backtrackingStack[stackPointer] = j
+			goto STEP_3
+		end if
+	next
+	// Should be impossible to get here
+	MessageBox("Sudoku", "Got to a point in the slow approach that should be impossible.")
+end if
+
+
+end subroutine
+
+public function boolean wf_any_unsolvable ();// Return TRUE if any of the squares we are working through in backtracking solving are unsolvable.
+// We only check from iiUnsolvedIndex + 1 in the list because the earlier ones must have a result in them.
+
+int i
+u_square lSquare
+
+for i = iiUnsolvedIndex + 1 to UpperBound(iuUnsolvedSquares)
+	lSquare = iuUnsolvedSquares[i]
+	if lSquare.uf_is_unsolvable() then 
+		return TRUE
+	end if
+next
+
+return FALSE
+end function
+
+public function boolean wf_main_solve_steps (ref boolean abdone, ref boolean abstop, ref boolean abnonepossible);// Do the two regular solving steps in a loop, until nothing further can be done.
+// Return whether anything was solved during these steps, and set all of abDone, abStop and abNonePossible.
+// Return immediately if abStop or abNonePossible are set.
+
+boolean lbSolvedSomething
+
+do
+	lbSolvedSomething = FALSE
+	lbSolvedSomething = wf_solve_singleton_squares(REF abNonePossible)
+	abDone = wf_is_puzzle_solved()
+	if NOT abDone and ibStepping then
+		if MessageBox("Sudoku", "Did step to solve any squares with only one possible digit in them." + &
+									"~n~nContinue stepping?", Information!, YesNo!) <> 1 then return lbSolvedSomething
+	end if
+	
+	if abDone or abNonePossible then return lbSolvedSomething
+
+	lbSolvedSomething = lbSolvedSomething OR wf_solve_rows_cols_boxes(REF abStop, REF abNonePossible)
+	abDone = wf_is_puzzle_solved()
+	if abDone or abStop or abNonePossible then return lbSolvedSomething
+loop while lbSolvedSomething
+
+return lbSolvedSomething
+
+end function
+
+on w_sudoku.create
+this.cb_step=create cb_step
+this.cb_help=create cb_help
+this.cb_clear=create cb_clear
+this.cb_load=create cb_load
+this.cb_save=create cb_save
+this.cb_solve=create cb_solve
+this.cb_start=create cb_start
+this.r_1=create r_1
+this.ln_1=create ln_1
+this.ln_2=create ln_2
+this.ln_3=create ln_3
+this.ln_4=create ln_4
+this.ln_5=create ln_5
+this.ln_6=create ln_6
+this.ln_7=create ln_7
+this.ln_8=create ln_8
+this.ln_9=create ln_9
+this.ln_10=create ln_10
+this.ln_11=create ln_11
+this.ln_12=create ln_12
+this.ln_13=create ln_13
+this.ln_14=create ln_14
+this.ln_15=create ln_15
+this.ln_16=create ln_16
+this.Control[]={this.cb_step,&
+this.cb_help,&
+this.cb_clear,&
+this.cb_load,&
+this.cb_save,&
+this.cb_solve,&
+this.cb_start,&
+this.r_1,&
+this.ln_1,&
+this.ln_2,&
+this.ln_3,&
+this.ln_4,&
+this.ln_5,&
+this.ln_6,&
+this.ln_7,&
+this.ln_8,&
+this.ln_9,&
+this.ln_10,&
+this.ln_11,&
+this.ln_12,&
+this.ln_13,&
+this.ln_14,&
+this.ln_15,&
+this.ln_16}
+end on
+
+on w_sudoku.destroy
+destroy(this.cb_step)
+destroy(this.cb_help)
+destroy(this.cb_clear)
+destroy(this.cb_load)
+destroy(this.cb_save)
+destroy(this.cb_solve)
+destroy(this.cb_start)
+destroy(this.r_1)
+destroy(this.ln_1)
+destroy(this.ln_2)
+destroy(this.ln_3)
+destroy(this.ln_4)
+destroy(this.ln_5)
+destroy(this.ln_6)
+destroy(this.ln_7)
+destroy(this.ln_8)
+destroy(this.ln_9)
+destroy(this.ln_10)
+destroy(this.ln_11)
+destroy(this.ln_12)
+destroy(this.ln_13)
+destroy(this.ln_14)
+destroy(this.ln_15)
+destroy(this.ln_16)
+end on
+
+event key;// Catch digits being typed to put them into a square. Do it here, and pass it through to the square, because
+// the square is not catching key events
+
+if iiClickedRow = 0 or iiClickedCol = 0 then return // no action if no square is selected!
+
+if wf_handle_navigation_keys(key, keyflags) then return
+
+if keyFlags <> 0 then return
+
+String lsKey
+u_square lSquare
+boolean lbIsOriginal
+
+lSquare = iuSquares[iiClickedRow, iiClickedCol]
+
+// Can't change original values once started
+if ibStarted and lSquare.ibResultVisible and lSquare.ibIsOriginal then
+	Beep(1)
+	return
+end if
+
+Choose Case key
+	Case Key1!
+		lsKey = "1"
+	Case Key2!
+		lsKey = "2"
+	Case Key3!
+		lsKey = "3"
+	Case Key4!
+		lsKey = "4"
+	Case Key5!
+		lsKey = "5"
+	Case Key6!
+		lsKey = "6"
+	Case Key7!
+		lsKey = "7"
+	Case Key8!
+		lsKey = "8"
+	Case Key9!
+		lsKey = "9"
+	Case KeyBack!, KeyDelete!
+		lsKey = " "
+End Choose
+
+if lsKey > "" then
+	if lsKey = " " then lsKey = ""
+	if wf_check_allowed_result(iiClickedRow, iiClickedCol, lsKey, VERBOSE) then
+		lSquare.uf_set_result(lsKey, NOT (ibStarted or lSquare.ibDigitsVisible))
+	end if
+end if
+end event
+
+event open;int row, col, boxNum, boxPos
+u_square luSquare
+
+// create the squares, as objects of type u_square, and initialize them appropriately
+for row = 1 to 9
+	for col = 1 to 9
+		OpenUserObject(iuSquares[row,col], liXpositions[col] + 46, liYpositions[row] + 36)
+		luSquare = iuSquares[row,col]
+		luSquare.TabOrder = (row - 1) * 9 + col
+		luSquare.iiRow = row
+		luSquare.iiCol   = col
+		// make the columns and boxes arrays for easier access in other functions
+		iuColumns[col, row] = luSquare
+		wf_rowcol_to_box(row, col, REF boxNum, REF boxPos)
+		iuBoxes[boxNum, boxPos] = luSquare
+		luSquare.iiBox = boxNum
+		// set the alternating box colours
+		if Mod(boxNum, 2) = 1 then 
+			luSquare.backColor = RGB(255, 255, 255)
+		end if
+	next
+next
+
+// set the tab order of the buttons to be after all of the squares we have inserted
+cb_start.TabOrder = 100
+cb_solve.TabOrder = 101
+cb_step.TabOrder = 102
+cb_save.TabOrder = 103
+cb_load.TabOrder = 104
+cb_clear.TabOrder = 105
+cb_help.TabOrder = 106
+end event
+
+type cb_step from commandbutton within w_sudoku
+integer x = 681
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 30
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+boolean enabled = false
+string text = "S&tep"
+end type
+
+event clicked;// Follow a bunch of steps to solve the puzzle, stopping after each step to tell what was done and give an option to stop
+
+ibStepping = TRUE
+
+wf_full_solve()
+
+end event
+
+type cb_help from commandbutton within w_sudoku
+integer x = 2235
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 70
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+string text = "&Help"
+end type
+
+event clicked;// Open the PDF help file
+
+String lsFile
+
+lsFile = GetCurrentDirectory() + "\Sudoku.pdf"
+
+if Not FileExists(lsFile) then
+	MessageBox("Sudoku", "Sorry, the Help file " + lsFile + " was not found in the program's directory.")
+	return
+end if
+
+// According to some sources, Run(lsFile) should open it, but it seems to do nothing.
+Long ll_return
+string ls_null
+long ll_null
+
+SetNull(ls_null)
+SetNull(ll_null)
+
+ll_return = ShellExecute(ll_null, "open", lsFile, ls_null, ls_null, 1) // 1 means show the window
+
+end event
+
+type cb_clear from commandbutton within w_sudoku
+integer x = 1851
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 60
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+string text = "&Clear"
+end type
+
+event clicked;// Clear the whole puzzle back to nothing in it and no selected square
+
+int row, col
+boolean lbHasResults
+
+// confirm first, if any squares have results
+for row = 1 to 9
+	for col = 1 to 9
+		if iuSquares[row, col].ibResultVisible then
+			if MessageBox("Sudoku", "There are already results in the puzzle. Are you sure you want to clear it?", &
+										Question!, YesNo!) <> 1 then
+				return
+			else
+				goto START_CLEAR
+			end if
+		end if
+	next
+next
+
+START_CLEAR:
+this.SetRedraw(FALSE)
+for row = 1 to 9
+	for col = 1 to 9
+		iuSquares[row, col].uf_clear_all()
+	next
+next
+this.SetRedraw(TRUE)
+
+wf_reset_backcolors()
+iiClickedRow = 0
+iiClickedCol = 0
+
+cb_solve.Enabled = FALSE
+cb_step.Enabled = FALSE
+
+ibStarted = FALSE
+ibStepping = FALSE
+ibDoingBacktrackingSolve = FALSE
+end event
+
+type cb_load from commandbutton within w_sudoku
+integer x = 1330
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 50
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+string text = "&Load"
+end type
+
+event clicked;// Load a previously-saved set of results, saved by cb_load.Clicked.
+// The results in 9 rows of a user-selected text file, surrounded by border and separator rows.
+// Each row is 9 consecutive results from the squares in that row of the puzzle, returned from uf_save_value(),
+//    with vertical bar separators before the first one, and after each one.
+// The square value is three spaces if it doesn't have a result digit in it,
+// or the result digit 3 times, if it's bold (an original puzzle digit), or the result digit surrounded by two spaces if not.
+
+int row, col, liFile, liPos
+long llRet
+ulong lFlag
+string s, lsCurrentDir, lsPathName, lsFileName, lsInitDir, lsLine, lsDigit
+boolean lbIsOriginal
+
+// first make sure we select a file, defaulting to a previously-saved one
+if isSaveFile > "" then
+	lsPathName = isSaveFile
+	liPos = LastPos(isSaveFile, "\")
+	lsFileName = Mid(isSaveFile, liPos + 1)
+	lsInitDir = Left(isSaveFile, liPos - 1)
+else
+	lsInitDir = GetCurrentDirectory()
+	lsPathName = lsInitDir
+	// lsFileName = "save.sud"
+end if
+lFlag = 2 ^ (OFN_EXPLORER - 1) + 2 ^ (OFN_NOCHANGEDIR - 1) + 2 ^ (OFN_FILEMUSTEXIST - 1)
+
+if GetFileOpenName("Load File Name", REF lsPathName, REF lsFileName, "sud", "Sudoku files (*.sud),*.sud", &
+									  lsInitDir, lFlag) <> 1 then 
+	return
+end if
+
+// Check we can clear the puzzle
+if MessageBox("Sudoku", "Is it OK to clear anything that is currently displayed, before Loading a puzzle?", Question!, YesNo!) <> 1 then
+	return
+end if
+
+cb_clear.TriggerEvent(Clicked!)
+
+liFile = FileOpen(lsPathName, LineMode!, Read!, Shared!, Replace!, EncodingAnsi!)
+if liFile = -1 then 
+	MessageBox("Sudoku", "Cannot open file " + lsPathName + ": " + wf_get_last_error_message())
+	return
+end if
+
+// Read the lines
+for row = 1 to 9
+	llRet = FileReadEx(liFile, REF lsLine) // skip top or separator line
+	llRet = FileReadEx(liFile, REF lsLine)
+	if llRet < 0 then
+		MessageBox("Sudoku", "Error " + String(llRet) + " reading from file " + lsPathName + ": " + wf_get_last_error_message())
+		FileClose(liFile)
+		return
+	end if
+	// parse the line and fill in the results
+	for col = 1 to 9
+		s = Mid(lsLine, col * 4 - 2, 3)
+		lsDigit = Mid(s, 2, 1) 
+		if lsDigit = " " then CONTINUE // nothing in this square
+		lbIsOriginal = Left(s, 1) <> " "
+		iuSquares[row, col].uf_set_result(lsDigit, lbIsOriginal)
+	next
+next
+
+FileClose(liFile)
+
+// save for re-loads or re-saves, after successful save
+isSaveFile = lsPathName
+
+end event
+
+type cb_save from commandbutton within w_sudoku
+integer x = 1024
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 40
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+string text = "S&ave"
+end type
+
+event clicked;// Save the currently selected results, in 9 rows of a user-selected text file, surrounded by border and separator rows.
+// Each row is 9 consecutive results from the squares in that row of the puzzle, returned from uf_save_value(),
+//    with vertical bar separators before the first one, and after each one.
+// The square value is three spaces if it doesn't have a result digit in it,
+// or the result digit 3 times, if it's bold (an original puzzle digit), or the result digit surrounded by two spaces if not.
+
+int row, col, liFile, liPos
+long llRet
+ulong lFlag
+string s, lsCurrentDir, lsPathName, lsFileName, lsInitDir
+
+// borders and separator using simple box-drawing characters
+string lsBorderLine =     "+---+---+---+---+---+---+---+---+---+"
+string lsVertical = "|"
+
+// first make sure we can get the file
+if isSaveFile > "" then
+	lsPathName = isSaveFile
+	liPos = LastPos(isSaveFile, "\")
+	lsFileName = Mid(isSaveFile, liPos + 1)
+	lsInitDir = Left(isSaveFile, liPos - 1)
+else
+	lsInitDir = GetCurrentDirectory()
+	lsPathName = lsInitDir + "\save.sud"
+	lsFileName = "save.sud"
+end if
+lFlag = 2 ^ (OFN_EXPLORER - 1) + 2 ^ (OFN_NOCHANGEDIR - 1) + 2 ^ (OFN_OVERWRITEPROMPT - 1)
+
+if GetFileSaveName("Save File Name", REF lsPathName, REF lsFileName, "sud", "Sudoku files (*.sud),*.sud", &
+									  lsInitDir, lFlag) <> 1 then 
+	return
+end if
+
+// build the output
+for row = 1 to 9
+	s += lsBorderLine + "~n"
+	for col = 1 to 9
+		s += lsVertical + iuSquares[row, col].uf_save_value()
+	next
+	s += lsVertical + "~n"
+next
+s += lsBorderLine + "~n"
+
+liFile = FileOpen(lsPathName, TextMode!, Write!, LockWrite!, Replace!, EncodingAnsi!)
+if liFile = -1 then 
+	MessageBox("Sudoku", "Cannot open file " + lsPathName + ": " + wf_get_last_error_message())
+	return
+end if
+
+llRet = FileWriteEx(liFile, s)
+FileClose(liFile)
+
+if llRet < 0 then
+	MessageBox("Sudoku", "Error " + String(llRet) + " writing to file " + lsPathName + ": " + wf_get_last_error_message())
+	return
+end if
+
+// save for re-loads or re-saves, after successful save
+isSaveFile = lsPathName
+
+end event
+
+type cb_solve from commandbutton within w_sudoku
+integer x = 366
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 20
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+boolean enabled = false
+string text = "S&olve"
+end type
+
+event clicked;// Follow a bunch of steps to solve the puzzle
+
+ibStepping = FALSE
+
+wf_full_solve()
+
+end event
+
+type cb_start from commandbutton within w_sudoku
+integer x = 50
+integer y = 1864
+integer width = 265
+integer height = 112
+integer taborder = 10
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+string text = "&Start"
+end type
+
+event clicked;// show the 1-9 digits in all squares that don't have a result digit in them or already have the 1-9 digits in them
+
+int row, col
+u_square lSquare
+
+Parent.SetRedraw(FALSE)
+
+for row = 1 to 9
+	for col = 1 to 9
+		lSquare = iuSquares[row, col]
+		if NOT (lSquare.ibResultVisible OR lSquare.ibDigitsVisible) then
+			lSquare.SetRedraw(FALSE)
+			lSquare.uf_show_digits()
+			lSquare.SetRedraw(TRUE)
+		end if
+	next
+next
+
+wf_prepare_for_solve() // re-bubble all of the results
+
+Parent.SetRedraw(TRUE)
+
+cb_solve.Enabled = TRUE
+cb_step.Enabled = TRUE
+
+ibStarted = TRUE
+
+end event
+
+type r_1 from rectangle within w_sudoku
+long linecolor = 33554432
+integer linethickness = 6
+long fillcolor = 1073741824
+integer x = 46
+integer y = 36
+integer width = 2455
+integer height = 1788
+end type
+
+type ln_1 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 320
+integer beginy = 36
+integer endx = 320
+integer endy = 1824
+end type
+
+type ln_2 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 590
+integer beginy = 36
+integer endx = 590
+integer endy = 1824
+end type
+
+type ln_3 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 1134
+integer beginy = 36
+integer endx = 1134
+integer endy = 1824
+end type
+
+type ln_4 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 1403
+integer beginy = 36
+integer endx = 1403
+integer endy = 1824
+end type
+
+type ln_5 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 1952
+integer beginy = 36
+integer endx = 1952
+integer endy = 1824
+end type
+
+type ln_6 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 2222
+integer beginy = 36
+integer endx = 2222
+integer endy = 1824
+end type
+
+type ln_7 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 6
+integer beginx = 864
+integer beginy = 36
+integer endx = 864
+integer endy = 1820
+end type
+
+type ln_8 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 7
+integer beginx = 1682
+integer beginy = 36
+integer endx = 1682
+integer endy = 1820
+end type
+
+type ln_9 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 46
+integer beginy = 236
+integer endx = 2501
+integer endy = 236
+end type
+
+type ln_10 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 46
+integer beginy = 436
+integer endx = 2501
+integer endy = 436
+end type
+
+type ln_11 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 6
+integer beginx = 46
+integer beginy = 636
+integer endx = 2496
+integer endy = 636
+end type
+
+type ln_12 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 46
+integer beginy = 832
+integer endx = 2501
+integer endy = 832
+end type
+
+type ln_13 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 46
+integer beginy = 1028
+integer endx = 2501
+integer endy = 1028
+end type
+
+type ln_14 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 7
+integer beginx = 46
+integer beginy = 1228
+integer endx = 2496
+integer endy = 1228
+end type
+
+type ln_15 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 46
+integer beginy = 1424
+integer endx = 2501
+integer endy = 1424
+end type
+
+type ln_16 from line within w_sudoku
+long linecolor = 33554432
+integer linethickness = 4
+integer beginx = 46
+integer beginy = 1620
+integer endx = 2501
+integer endy = 1620
+end type
+
