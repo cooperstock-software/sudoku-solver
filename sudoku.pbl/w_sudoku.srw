@@ -165,6 +165,7 @@ public function boolean wf_handle_navigation_keys (keycode key, unsignedlong key
 public subroutine wf_backtrack_solver ()
 public function boolean wf_any_unsolvable ()
 public function boolean wf_main_solve_steps (ref boolean abdone, ref boolean abstop, ref boolean abnonepossible)
+public subroutine wf_set_redraw_all (boolean abredraw)
 end prototypes
 
 public subroutine wf_rowcol_to_box (integer airow, integer aicol, ref integer aiboxnum, ref integer aiboxpos);// Convert a row and column number to a box number and box position - both values 1 to 9.
@@ -310,8 +311,6 @@ public subroutine wf_prepare_for_solve ();// Prepare for solving the puzzle by r
 int row, col
 u_square lSquare
 
-this.SetRedraw(FALSE)
-
 // First reset all squares with digits in them (or that are empty)
 for row = 1 to 9
 	for col = 1 to 9
@@ -332,9 +331,6 @@ for row = 1 to 9
 		end if
 	next
 next
-
-this.SetRedraw(TRUE)
-
 
 end subroutine
 
@@ -522,7 +518,11 @@ end function
 public subroutine wf_full_solve ();// Follow a bunch of steps to solve the puzzle.
 // Optionally stop between each step with messages, if stepping.
 
+wf_set_redraw_all(FALSE)
+
 wf_prepare_for_solve()
+
+wf_set_redraw_all(TRUE)
 
 if ibStepping then
 	if MessageBox("Sudoku", "Did preparation step - reset possible and impossible digits based on currently solved squares." + &
@@ -709,8 +709,9 @@ STEP_3:
 lSquare = iuUnsolvedSquares[iiUnsolvedIndex]
 lSquare.possiblesIndex++
 if lSquare.possiblesIndex > UpperBound(lSquare.possibles) then
-	MessageBox("Sudoku", "Stopping the harder solving of the puzzle; encountered an error.~n~n" + &
-							 "The square where the error was, is at row " + String(lSquare.iiRow) + " and column " + String(lSquare.iiCol) + ".")
+	MessageBox("Sudoku", "Stopping the harder solving of the puzzle. A square with no more possible solutions was found!~n~n" + &
+							 "That square is at row " + String(lSquare.iiRow) + " and column " + String(lSquare.iiCol) + ".~n~n" + &
+							 "Perhaps there was an error in your entry of the original puzzle, that made it have no solution?")
 	return
 end if
 i = lSquare.possibles[lSquare.possiblesIndex]
@@ -808,6 +809,24 @@ loop while lbSolvedSomething
 return lbSolvedSomething
 
 end function
+
+public subroutine wf_set_redraw_all (boolean abredraw);// Set the window and all of the squares to redraw or not, based on abRedraw.
+// Not sure why but I think when turning it off, we should turn off the main window first, before the squares,
+//    and vice-verse when turning it back on.
+
+int row, col
+
+if NOT abRedraw then this.SetRedraw(FALSE)
+
+for row = 1 to 9
+	for col = 1 to 9
+		iuSquares[row, col].SetRedraw(abRedraw)
+	next
+next
+
+if abRedraw then this.SetRedraw(TRUE)
+
+end subroutine
 
 on w_sudoku.create
 this.cb_step=create cb_step
@@ -1295,22 +1314,20 @@ event clicked;// show the 1-9 digits in all squares that don't have a result dig
 int row, col
 u_square lSquare
 
-Parent.SetRedraw(FALSE)
+wf_set_redraw_all(FALSE)
 
 for row = 1 to 9
 	for col = 1 to 9
 		lSquare = iuSquares[row, col]
 		if NOT (lSquare.ibResultVisible OR lSquare.ibDigitsVisible) then
-			lSquare.SetRedraw(FALSE)
 			lSquare.uf_show_digits()
-			lSquare.SetRedraw(TRUE)
 		end if
 	next
 next
 
 wf_prepare_for_solve() // re-bubble all of the results
 
-Parent.SetRedraw(TRUE)
+wf_set_redraw_all(TRUE)
 
 cb_solve.Enabled = TRUE
 cb_step.Enabled = TRUE
