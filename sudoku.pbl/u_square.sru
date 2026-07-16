@@ -45,10 +45,14 @@ end type
 global u_square u_square
 
 type variables
-// This object represents one 9x9 square of the puzzle, which can either be showing a result digit (or nothing)
-//   or 9 little digits from 1-9. 
+// This object represents one of the 9x9 or 6x6 squares of the puzzle, which can either be showing a result digit (or nothing)
+//   or 6 or 9 little digits from 1-6 or 1-9. 
 // Original puzzle result digits are bold, solved result digits are normal weight and italic.
-// When showing the digits 1-9, ones considered to be possible for the square are bold, not possible ones are normal weight and italic.
+// When showing the digits 1-6 or 1-9, ones considered to be possible for the square are bold, not possible ones are 
+//    normal weight and italic.
+
+int iiRowsCols // number of rows and columns in the puzzle, and number of possible digits in this square
+w_sudoku_base iw_sudoku // parent window that owns this
 
 boolean ibDigitsVisible
 boolean ibResultVisible
@@ -61,7 +65,7 @@ int possibles[] // when doing backtrack solving, this stores the unsolved digits
 							// so they can be restored when we have to backtrack
 int possiblesIndex // index in the possibles of which one we have tried (0 at start of each backtracking pass)
 
-StaticText istDigits[] // list of the 1-9 digit static text objects in order
+StaticText istDigits[] // list of the 1-6 or 1-9 digit static text objects in order
 
 // values for the abChangeOther 2nd arg to the uf_change* functions
 constant boolean CHANGE_OTHER = TRUE
@@ -92,32 +96,32 @@ public function boolean uf_is_result_original ()
 public subroutine uf_set_possible (integer aidigit, boolean abpossible)
 public subroutine uf_set_result_original (boolean aboriginal)
 public function boolean uf_is_unsolvable ()
+public subroutine uf_initialize (integer airowscols, readonly w_sudoku_base aw_sudoku)
 end prototypes
 
 event ue_bnclicked;// Handle a single click on this square; tell the window which square was clicked
 
-w_sudoku.wf_clear_selection()
+iw_sudoku.wf_clear_selection()
 
-w_sudoku.iiClickedRow = iiRow
-w_sudoku.iiClickedCol  = iiCol
+iw_sudoku.iiClickedRow = iiRow
+iw_sudoku.iiClickedCol  = iiCol
 
-// w_sudoku.wf_reset_backcolors()
 this.backColor = 12639424 // Mint
 this.SetFocus()
 end event
 
-public subroutine uf_hide_digits ();// make the 9 small digits invisible
+public subroutine uf_hide_digits ();// make the iiRowsCols small digits invisible
 
 uf_change_digits_visibility(FALSE, CHANGE_OTHER)
 end subroutine
 
-public subroutine uf_change_digits_visibility (boolean abvisible, boolean abchangeother);// Flip the visibility and enabled status of the 9 small digits to abVisible.
+public subroutine uf_change_digits_visibility (boolean abvisible, boolean abchangeother);// Flip the visibility and enabled status of the iiRowsCols small digits to abVisible.
 // If abChangeOther is TRUE, also flip the status of the result digit to be NOT abVisible.
 
 StaticText lSt
 int i
 
-for i = 1 to 9
+for i = 1 to iiRowsCols
 	iStDigits[i].Visible = abVisible
 	iStDigits[i].Enabled = abVisible
 next
@@ -129,13 +133,13 @@ if abChangeOther then uf_change_result_visibility(NOT abVisible, NO_CHANGE_OTHER
 
 end subroutine
 
-public subroutine uf_show_digits ();// make the 9 small digits visible and the result invisible
+public subroutine uf_show_digits ();// make the iiRowsCols small digits visible and the result invisible
 
 uf_change_digits_visibility(TRUE, CHANGE_OTHER)
 end subroutine
 
 public subroutine uf_change_result_visibility (boolean abvisible, boolean abchangeother);// Flip the visibility and enabled status of the result digit to abVisible.
-// If abChangeOther is TRUE, also flip the status of the 1-9 digits to be NOT abVisible.
+// If abChangeOther is TRUE, also flip the status of the 1-iiRowsCols digits to be NOT abVisible.
 
 st_result.Visible = abVisible
 st_result.Enabled = abVisible
@@ -151,7 +155,7 @@ public subroutine uf_hide_result ();// make the result digit invisible
 uf_change_result_visibility(FALSE, CHANGE_OTHER)
 end subroutine
 
-public subroutine uf_show_result ();// make the result digit visible and the 9 small digits invisible
+public subroutine uf_show_result ();// make the result digit visible and the iiRowsCols small digits invisible
 
 uf_change_result_visibility(TRUE, CHANGE_OTHER)
 end subroutine
@@ -164,13 +168,13 @@ if not ibResultVisible then uf_show_result()
 uf_set_result_original(abIsOriginal and asResult > "")
 st_result.Text = asResult
 
-if asResult = "" and w_sudoku.ibStarted then uf_show_digits()
+if asResult = "" and iw_sudoku.ibStarted then uf_show_digits()
 
-if asResult > "" then w_sudoku.wf_bubble_result(iiRow, iiCol, asResult)
+if asResult > "" then iw_sudoku.wf_bubble_result(iiRow, iiCol, asResult)
 
 end subroutine
 
-public subroutine uf_click (string asdigit);// Handle a single-click on one of the 1-9 digits (asDigit).
+public subroutine uf_click (string asdigit);// Handle a single-click on one of the 1-iiRowsCols digits (asDigit).
 // If it's currently a possibility(bold) make it show as not possible.
 // If it's not a possibility, make it possible (if it's allowed!).
 // Also select the square.
@@ -182,7 +186,7 @@ liDigit = Integer(asDigit)
 lbPossible = uf_is_possible(liDigit)
 
 if NOT lbPossible then
-	if NOT w_sudoku.wf_check_allowed_result(iiRow, iiCol, asDigit, VERBOSE) then
+	if NOT iw_sudoku.wf_check_allowed_result(iiRow, iiCol, asDigit, VERBOSE) then
 		// can't make it possible!
 		goto CLICK_SQUARE
 	end if
@@ -194,7 +198,7 @@ CLICK_SQUARE:
 TriggerEvent("ue_bnclicked")
 end subroutine
 
-public subroutine uf_clear_all ();// Clear everything in this square, leaving both parts not visible, the 1-9 digits possible, and the result original
+public subroutine uf_clear_all ();// Clear everything in this square, leaving both parts not visible, the 1-iiRowsCols digits possible, and the result original
 
 int i
 int empty[]
@@ -206,7 +210,7 @@ possiblesIndex = 0
 if ibDigitsVisible then uf_change_digits_visibility(FALSE, NO_CHANGE_OTHER)
 if ibResultVisible then uf_change_result_visibility(FALSE, NO_CHANGE_OTHER)
 
-for i = 1 to 9
+for i = 1 to iiRowsCols
 	uf_set_possible(i, POSSIBLE)
 next
 
@@ -215,7 +219,7 @@ uf_set_result_original(ORIGINAL)
 
 end subroutine
 
-public subroutine uf_doubleclick (string asdigit);// Handle a double-click on one of the 1-9 digits (asDigit).
+public subroutine uf_doubleclick (string asdigit);// Handle a double-click on one of the 1-iiRowsCols digits (asDigit).
 // If it's allowed in that square, switch to it as a (non-bold) result.
 // Also select this square.
 
@@ -223,7 +227,7 @@ int liDigit
 
 liDigit = Integer(asDigit)
 
-if w_sudoku.wf_check_allowed_result(iiRow, iiCol, asDigit, VERBOSE) then
+if iw_sudoku.wf_check_allowed_result(iiRow, iiCol, asDigit, VERBOSE) then
 	uf_set_result(asDigit, SOLVED)
 end if
 
@@ -251,8 +255,14 @@ end function
 public subroutine uf_reset_color ();// Reset the colour of this square to its default setting, based on what box it is in
 
 long llColor
+boolean ibWhite
 
-if Mod(iiBox, 2) = 1 then
+if iiRowsCols = 9 then
+	ibWhite = (Mod(iiBox, 2) = 1)
+else
+	ibWhite = (iiBox = 1 or iiBox = 4 or iiBox = 5) // bit weird in 6x6 puzzle!
+end if
+if ibWhite then
 	llColor = ilWhite
 else
 	llColor = ilButtonFace
@@ -267,7 +277,7 @@ int i, j, empty[]
 
 possibles = empty
 
-for i = 1 to 9
+for i = 1 to iiRowsCols
 	if uf_is_possible(i) then
 		j++
 		possibles[j] = i
@@ -297,7 +307,7 @@ public function boolean uf_is_result_original ();// Return whether or not the di
 return st_result.Weight = 700
 end function
 
-public subroutine uf_set_possible (integer aidigit, boolean abpossible);// Set the digit in the small 1-9 digits as possible (if abPossible is TRUE or POSSIBLE) or impossible (if FALSE or IMPOSSIBLE), 
+public subroutine uf_set_possible (integer aidigit, boolean abpossible);// Set the digit in the small 1-iiRowsCols digits as possible (if abPossible is TRUE or POSSIBLE) or impossible (if FALSE or IMPOSSIBLE), 
 // by changing itsbold and italic settings
 
 int liWeight
@@ -341,6 +351,26 @@ return TRUE
 
 end function
 
+public subroutine uf_initialize (integer airowscols, readonly w_sudoku_base aw_sudoku);// Initialization and construction
+
+iiRowsCols = aiRowsCols // will either be 6 or 9
+iw_sudoku = aw_sudoku
+
+// make the array of the iiRowsCols digit controls, for easy indexed access
+iStDigits[1] = st_1
+iStDigits[2] = st_2
+iStDigits[3] = st_3
+iStDigits[4] = st_4
+iStDigits[5] = st_5
+iStDigits[6] = st_6
+
+if iiRowsCols = 9 then
+	iStDigits[7] = st_7
+	iStDigits[8] = st_8
+	iStDigits[9] = st_9
+end if
+end subroutine
+
 on u_square.create
 this.st_result=create st_result
 this.st_7=create st_7
@@ -377,19 +407,6 @@ destroy(this.st_2)
 destroy(this.st_1)
 end on
 
-event constructor;// make the array of the 1-9 digit controls, for easy indexed access
-iStDigits[1] = st_1
-iStDigits[2] = st_2
-iStDigits[3] = st_3
-iStDigits[4] = st_4
-iStDigits[5] = st_5
-iStDigits[6] = st_6
-iStDigits[7] = st_7
-iStDigits[8] = st_8
-iStDigits[9] = st_9
-
-end event
-
 type st_result from statictext within u_square
 boolean visible = false
 integer x = 87
@@ -411,7 +428,7 @@ end type
 event clicked;Parent.TriggerEvent("ue_bnclicked")
 end event
 
-event doubleclicked;// On a double-click on the result digit, if it's not part of the original puzzle (not bold), go back to the 1-9 digits.
+event doubleclicked;// On a double-click on the result digit, if it's not part of the original puzzle (not bold), go back to the 1-iiRowsCols digits.
 // Don't show any disallowed digits as bold (but leave non-bold ones from before as non-bold).
 
 if uf_is_result_original() then return
@@ -421,9 +438,9 @@ int i
 this.Text = ""
 uf_show_digits()
 
-for i = 1 to 9
+for i = 1 to iiRowsCols
 	if uf_is_possible(i) then
-		if NOT w_sudoku.wf_check_allowed_result(iiRow, iiCol, String(i), SILENT) then
+		if NOT iw_sudoku.wf_check_allowed_result(iiRow, iiCol, String(i), SILENT) then
 			uf_set_possible(i, IMPOSSIBLE)
 		end if
 	end if

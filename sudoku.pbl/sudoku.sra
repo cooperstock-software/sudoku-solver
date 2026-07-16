@@ -21,6 +21,7 @@ constant boolean SOLVED = FALSE
 constant boolean POSSIBLE = TRUE
 constant boolean IMPOSSIBLE = FALSE
 
+boolean gbSwitch
 end variables
 
 global type sudoku from application
@@ -66,36 +67,21 @@ destroy(error)
 destroy(message)
 end on
 
-event open;// calc sizing. 
-// Note that 1280 x 720 pixels is the smallest monitor we are likely to run on.
-// For converting points (font sizing) to pixels, assuming 96 dpi, points = pixels * .75 or pixels = points * 1.3333
+event open;int liRowsCols = 9
 
-// Units in these vbls are PBUnits, the sizing of things in windows
-int blockSizeUnits, lineSizeUnits, borderSizeUnits, windowWidthUnits, windowHeightUnits, fontSizePoints, fontSizePixels, fontSizeUnits
-int boxWidthUnits = 201
-int boxHeightUnits = 220
-
-// size for the small area within one suduku block to hold one of the possible numbers 1-9
-//fontSizePoints = 7
-//fontSizePixels = fontSizePoints * 1.3333
-//fontSizeUnits = PixelsToUnits(fontSizePixels, XPixelsToUnits!)
-
-//blockSizeUnits = (fontSizeUnits + 2) * 3 + 2 // assuming 2 unit borders on each size
-borderSizeUnits = 6 // line thickness of border
-lineSizeUnits = 4 // line thickness of lines
-//MessageBox("Sudoku", "1000 width units are " + String(UnitsToPixels(1000, XUnitsToPixels!)) + " pixels")
-//MessageBox("Sudoku", "1000 height units are " + String(UnitsToPixels(1000, YUnitsToPixels!)) + " pixels")
-
-//windowWidthUnits = 4 * borderSizeUnits + 6 * lineSizeUnits + 9 * boxWidthUnits
-//windowHeightUnits = 4 * borderSizeUnits + 6 * lineSizeUnits + 9 * boxHeightUnits
-//MessageBox("Sudoku", "Window size: " + String(windowWidthUnits) + " x " + String(windowHeightUnits))
-
-windowWidthUnits = 2450
-windowHeightUnits = 1770
-boxWidthUnits = (windowWidthUnits - (4 * borderSizeUnits + 6 * lineSizeUnits)) / 9
-boxHeightUnits = (windowHeightUnits - (4 * borderSizeUnits + 6 * lineSizeUnits)) / 9
-//MessageBox("Sudoku", "Box size: " + String(boxWidthUnits) + " x " + String(boxHeightUnits))
-
-Open(w_sudoku)
+do while TRUE
+	if liRowsCols = 9 then
+		Open(w_sudoku_9)
+	else
+		Open(w_sudoku_6)
+	end if
+	if NOT gbSwitch then EXIT
+	gbSwitch = FALSE
+	if liRowsCols = 9 then
+		liRowsCols = 6
+	else
+		liRowsCols = 9
+	end if
+loop
 end event
 
