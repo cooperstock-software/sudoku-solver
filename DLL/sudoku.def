@@ -1,0 +1,5 @@
+LIBRARY "sudoku"
+EXPORTS
+    sudoku_init_config
+    sudoku_solve
+
