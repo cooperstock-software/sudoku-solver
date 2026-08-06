@@ -51,11 +51,12 @@ wf_open()
 end event
 
 type cb_step from w_sudoku_base`cb_step within w_sudoku_6
+integer x = 759
 integer y = 1312
 end type
 
 type cb_help from w_sudoku_base`cb_help within w_sudoku_6
-integer x = 1330
+integer x = 1422
 integer y = 1472
 end type
 
@@ -65,10 +66,12 @@ integer y = 1472
 end type
 
 type cb_load from w_sudoku_base`cb_load within w_sudoku_6
+integer x = 1422
 integer y = 1312
 end type
 
 type cb_save from w_sudoku_base`cb_save within w_sudoku_6
+integer x = 1083
 integer y = 1312
 end type
 
@@ -156,5 +159,10 @@ type cb_switch from w_sudoku_base`cb_switch within w_sudoku_6
 integer x = 366
 integer y = 1472
 string text = "S&witch to 9x9 Sudoku"
+end type
+
+type cb_options from w_sudoku_base`cb_options within w_sudoku_6
+integer x = 1083
+integer y = 1472
 end type
 

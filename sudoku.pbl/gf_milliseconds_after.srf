@@ -1,0 +1,21 @@
+﻿global type gf_milliseconds_after from function_object
+end type
+
+forward prototypes
+global function long gf_milliseconds_after (time starttime, time endtime)
+end prototypes
+
+global function long gf_milliseconds_after (time starttime, time endtime);// Return the number of milliseconds between startTime and endTime, assuming they are on the same day.
+// This is primarily intended for timing tests on code!
+
+int startMillis, endMillis
+long llDiff
+
+llDiff = SecondsAfter(startTime, endTime) * 1000
+
+startMillis = Integer(String(startTime, "fff"))
+endMillis  = Integer(String(endTime, "fff"))
+
+return llDiff + (endMillis - startMillis)
+end function
+

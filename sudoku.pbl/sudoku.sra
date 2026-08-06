@@ -21,7 +21,23 @@ constant boolean SOLVED = FALSE
 constant boolean POSSIBLE = TRUE
 constant boolean IMPOSSIBLE = FALSE
 
-boolean gbSwitch
+boolean gbSwitch // Are we in the process of switching sizes between 9x9 and 6x6 or vice versa
+
+nvo_settings gnv_settings
+
+string gsCurrentDirectory
+boolean gbDoSleeps // do we sleep after each solved (or proposed) digit?
+boolean gbReportDuration // do we report the # of seconds taken for a solve?
+boolean gbShowSmallDigits // do we show the small digits, or not?
+boolean gbUseC // use C code for backtracking solution rather than PB?
+boolean gbShowAttempts // in backtracking PB code, show digits being considered
+
+constant int SIMPLE_PROMPT_BACKTRACK = 1
+constant int SIMPLE_AUTO_BACKTRACK = 2
+constant int ONLY_BACKTRACK = 3
+
+int giMethod
+
 end variables
 
 global type sudoku from application
@@ -68,6 +84,15 @@ destroy(message)
 end on
 
 event open;int liRowsCols = 9
+
+gsCurrentDirectory = GetCurrentDirectory()
+
+gbDoSleeps = gnv_settings.uf_read_boolean("DoSleeps", TRUE)
+gbReportDuration = gnv_settings.uf_read_boolean("ReportDuration", FALSE)
+giMethod = gnv_settings.uf_read_int("Method", SIMPLE_PROMPT_BACKTRACK)
+gbShowSmallDigits = gnv_settings.uf_read_boolean("ShowSmallDigits", TRUE)
+gbUseC = gnv_settings.uf_read_boolean("UseC", FALSE)
+gbShowAttempts = gnv_settings.uf_read_boolean("ShowAttempts", FALSE)
 
 do while TRUE
 	if liRowsCols = 9 then

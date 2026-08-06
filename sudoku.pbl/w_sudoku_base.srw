@@ -1,6 +1,8 @@
 ﻿forward
 global type w_sudoku_base from window
 end type
+type cb_options from commandbutton within w_sudoku_base
+end type
 type cb_switch from commandbutton within w_sudoku_base
 end type
 type cb_step from commandbutton within w_sudoku_base
@@ -66,6 +68,7 @@ boolean center = true
 event ue_tabpressed pbm_keydown
 event ue_char pbm_char
 event ue_key pbm_keydown
+cb_options cb_options
 cb_switch cb_switch
 cb_step cb_step
 cb_help cb_help
@@ -144,11 +147,10 @@ constant UnsignedLong FORMAT_MESSAGE_FROM_SYSTEM = 4096 // used with external me
 
 boolean ibStarted // have we clicked the Start button (and not done a Clear) - locks original results
 boolean ibStepping // are we working step by step with messages after every step
-boolean ibDoingBacktrackingSolve // are we doing the backtracking solving?
 
-// used in backtracking:
-u_square iuUnsolvedSquares[] // all unsolved squares
-int iiUnsolvedIndex // index in unsolvedSquares of where we are working currently
+// used in timing
+long ilPausesDuration
+time itStart, itEnd
 
 end variables
 
@@ -167,13 +169,12 @@ public function boolean wf_is_puzzle_solved ()
 public subroutine wf_full_solve ()
 public subroutine wf_clear_selection ()
 public function boolean wf_handle_navigation_keys (keycode key, unsignedlong keyflags)
-public subroutine wf_backtrack_solver ()
-public function boolean wf_any_unsolvable ()
 public function boolean wf_main_solve_steps (ref boolean abdone, ref boolean abstop, ref boolean abnonepossible)
 public subroutine wf_set_redraw_all (boolean abredraw)
 public subroutine wf_open ()
 private function boolean wf_is_puzzle_clear ()
 private subroutine wf_clear_all ()
+public subroutine wf_copilot_alt_solution ()
 end prototypes
 
 public subroutine wf_rowcol_to_box (integer airow, integer aicol, ref integer aiboxnum, ref integer aiboxpos);/* Convert a row and column number to a box number and box position - both values 1 to iiRowsCols.
@@ -376,9 +377,13 @@ for row = 1 to iiRowsCols
 			lSquare.TriggerEvent("ue_bnclicked")
 			lSquare.uf_set_result(String(visibleOne), SOLVED)
 			if ibStepping then 
-				sleep(500)
-			elseif NOT ibDoingBacktrackingSolve then 
+				if gbDoSleeps then 
+					sleep(500)
+					ilPausesDuration += 500
+				end if
+			elseif gbDoSleeps then 
 				sleep(200)
+				ilPausesDuration += 200
 			end if
 			lbSolvedOne = TRUE
 		elseif numVisible = 0 then
@@ -416,9 +421,13 @@ if numOccurrences = 1 then
 	lSquare.TriggerEvent("ue_bnclicked")
 	lSquare.uf_set_result(String(aiDigit), SOLVED)
 	if ibStepping then 
-		sleep(500)
-	elseif NOT ibDoingBacktrackingSolve then 
+		if gbDoSleeps then 
+			sleep(500)
+			ilPausesDuration += 500
+		end if
+	elseif gbDoSleeps then 
 		sleep(200)
+		ilPausesDuration += 200
 	end if
 	lbSolvedOne = TRUE
 end if
@@ -449,13 +458,6 @@ for firstIndex = 1 to iiRowsCols
 	end if
 next
 
-if ibDoingBacktrackingSolve then
-	if wf_any_unsolvable() then
-		abNonePossible = TRUE
-		return lbSolvedAny
-	end if
-end if
-
 for firstIndex = 1 to iiRowsCols
 	for i = 1 to iiRowsCols
 		lbSolvedAny = lbSolvedAny OR wf_solve_row_col_box(iuColumns, firstIndex, i)
@@ -469,13 +471,6 @@ for firstIndex = 1 to iiRowsCols
 	end if
 next
 
-if ibDoingBacktrackingSolve then
-	if wf_any_unsolvable() then
-		abNonePossible = TRUE
-		return lbSolvedAny
-	end if
-end if
-
 for firstIndex = 1 to iiRowsCols
 	for i = 1 to iiRowsCols
 		lbSolvedAny = lbSolvedAny OR wf_solve_row_col_box(iuBoxes, firstIndex, i)
@@ -488,13 +483,6 @@ for firstIndex = 1 to iiRowsCols
 		end if
 	end if
 next
-
-if ibDoingBacktrackingSolve then
-	if wf_any_unsolvable() then
-		abNonePossible = TRUE
-//		return lbSolvedAny // happens after this regardless
-	end if
-end if
 
 return lbSolvedAny
 
@@ -520,7 +508,10 @@ end function
 public subroutine wf_full_solve ();// Follow a bunch of steps to solve the puzzle.
 // Optionally stop between each step with messages, if stepping.
 
+itStart = Now()
 wf_set_redraw_all(FALSE)
+
+SetPointer(HourGlass!)
 
 wf_prepare_for_solve()
 
@@ -531,24 +522,67 @@ if ibStepping then
 								"~n~nContinue stepping?", Information!, YesNo!) <> 1 then return
 end if
 
-boolean lbSolvedSomething, lbDone, lbStop, lbNonePossible
+boolean lbSolvedSomething, lbDone, lbStop, lbNonePossible, lbBacktrack, lbReportDuration
+time ltStartMessage, ltEndMessage
+long llDuration
+String lsMessage
 
-wf_main_solve_steps(REF lbDone, REF lbStop, REF lbNonePossible)
+lbReportDuration = gbReportDuration
+
+if giMethod <> ONLY_BACKTRACK then
+	wf_main_solve_steps(REF lbDone, REF lbStop, REF lbNonePossible)
+end if
 
 if NOT (lbDone or lbStop) then
-	if MessageBox("Sudoku", "Sorry, the simple solving rules in this program were not able to completely solve the puzzle.~n~n" + &
-								"Would you like to have the program use its potentially slow approach of trying all remaining possibilities?", &
-								Question!, YesNo!) = 1 then
-		ibDoingBacktrackingSolve = TRUE
+	if giMethod <> SIMPLE_PROMPT_BACKTRACK then lbBacktrack = TRUE
+	if NOT lbBacktrack then
+		ltStartMessage = Now()
+	 	lbBacktrack = MessageBox("Sudoku", &
+									"Sorry, the simple solving rules in this program were not able to completely solve the puzzle.~n~n" + &
+									"Would you like to have the program use its potentially slow approach of trying all remaining possibilities?", &
+									Question!, YesNo!) = 1
+		ltEndMessage = Now()
+		ilPausesDuration += gf_milliseconds_after(ltStartMessage, ltEndMessage)
+	end if
+	if lbBacktrack then
 		ibStepping = FALSE
-		wf_backtrack_solver()
+		
+		if NOT gbUseC and gbShowAttempts then
+			ltStartMessage = Now()
+			if MessageBox("Sudoku", &
+										"Showing the attempted digits when using the PowerBuilder code for the potentially slow approach " + &
+										"can make solving it extremely slow!~n~n" + &
+										"Are you sure you want to show the attempted digits?", &
+										Question!, YesNo!, 2) <> 1 then gbShowAttempts = FALSE
+			ltEndMessage = Now()
+			ilPausesDuration += gf_milliseconds_after(ltStartMessage, ltEndMessage)
+		end if
+
+		nvo_backtrack_base lnv_backtrack
+		if gbUseC then
+			lnv_backtrack = CREATE nvo_backtrack_c
+		else
+			lnv_backtrack = CREATE nvo_backtrack_pb
+		end if
+		
+		lnv_backtrack.uf_init(this)
+		lnv_backtrack.uf_do_all()
 	else
 		MessageBox("Sudoku", "You can try solving the rest of it manually.")
+		lbReportDuration = FALSE
 	end if
 end if
 
 if wf_is_puzzle_solved() then
-	MessageBox("Sudoku", "The puzzle has been successfully solved.")
+	itEnd = Now()
+	llDuration = gf_milliseconds_after(itStart, itEnd) - ilPausesDuration
+	lsMessage = "The puzzle has been successfully solved."
+	if lbReportDuration and NOT ibStepping then
+		lsMessage += "~n~nThat took " + String(llDuration / 1000.0, "##0.00") + " seconds"
+		if ilPausesDuration > 0 then lsMessage += ", ignoring any pauses"
+		lsMessage += "."
+	end if
+	MessageBox("Sudoku", lsMessage)
 end if
 
 
@@ -661,131 +695,6 @@ END CHOOSE
 return FALSE
 end function
 
-public subroutine wf_backtrack_solver ();/* Backtracking solver for cases when the usual techniques (wf_solve_singleton_squares and wf_solve_rows_cols_boxes) 
- * aren't sufficient.
- * 
- * Algorithm:
- *
- * 1) First memorize the still-allowed digits in all unsolved squares and the list of unsolved squares.
- * 2) Make the first unsolved square the current working square.
- * 3) For the current working square, try solving with its first allowed digit, bubble that out, and do wf_solve_singleton_squares 
- *      and wf_solve_rows_cols_boxes as much as possible, making sure that no squares are left with no solution. 
- *	 4) If a subsequent square was left with no solution after (3):
- *     a) If there's another allowed digit in this square, restore the memorized allowed digits in all further squares, try solving with
- *         the next unsolved digit in this square, and continue as at the start of (3) here.
- *     b) If there are no further allowed digits in this square, backtrack to the previous unsolved square, 
- *         then continue at (3).
- * 5) If there were no squares left with no solution after (3), but it's not solved, move on to the next unsolved square,
- *     and continue at (3).
- */
- 
-int row, col, i, j, stackPointer
-int backtrackingStack[] // stack of indices in iuUnsolvedSquares that we are working on
-u_square lSquare, luEmpty[]
-boolean lbSolvedSomething, lbDone, lbStop, lbNonePossible
-time t1, t2
-
-t1 = Now()
-ibDoingBacktrackingSolve = TRUE
-iuUnsolvedSquares = luEmpty
-iiUnsolvedIndex = 0
-
-// Step 1: Store the array of unsolved, and have each of them store its array of possibles
-for row = 1 to iiRowsCols
-	for col = 1 to iiRowsCols
-		 if iuSquares[row, col].ibDigitsVisible then
-			 iiUnsolvedIndex++
-			 iuUnsolvedSquares[iiUnsolvedIndex] = iuSquares[row, col]
-			 iuUnsolvedSquares[iiUnsolvedIndex].uf_record_possibles()
-		 end if
-	 next
-next
- 
-// Step 2, start at first unsolved square
-iiUnsolvedIndex = 1
-backtrackingStack[1] = 1
-stackPointer = 1
- 
-STEP_3:
-// Step 3: Choose the first (or next) or next digit in the square iiUnsolvedIndex, and work from there
-lSquare = iuUnsolvedSquares[iiUnsolvedIndex]
-lSquare.possiblesIndex++
-if lSquare.possiblesIndex > UpperBound(lSquare.possibles) then
-	MessageBox("Sudoku", "Stopping the harder solving of the puzzle. A square with no more possible solutions was found!~n~n" + &
-							 "That square is at row " + String(lSquare.iiRow) + " and column " + String(lSquare.iiCol) + ".~n~n" + &
-							 "Perhaps there was an error in your entry of the original puzzle, that made it have no solution?")
-	return
-end if
-i = lSquare.possibles[lSquare.possiblesIndex]
-// Clear anything after this square so we aren't reusing prior results from previous passes
-for j = iiUnsolvedIndex + 1 to UpperBound(iuUnsolvedSquares)
-	if iuUnsolvedSquares[j].ibResultVisible and NOT iuUnsolvedSquares[j].ibIsOriginal then
-		iuUnsolvedSquares[j].uf_show_digits()
-	end if
-	iuUnsolvedSquares[j].uf_reset_possibles()
-next
-// bubble out any solved values prior to this one
-for j = 1 to iiUnsolvedIndex - 1
-	wf_bubble_result(iuUnsolvedSquares[j].iiRow, iuUnsolvedSquares[j].iiCol, iuUnsolvedSquares[j].st_result.text)
-next
-// Set the value and bubble it out
-lSquare.uf_set_result(String(i), SOLVED)
-
-// Do the regular solving steps. Note that because we are not stepping, lbStop cannot be set, so we don't check it.
-wf_main_solve_steps(REF lbDone, REF lbStop, REF lbNonePossible)
-if lbDone then
-	t2 = Now()
-	MessageBox("Sudoku", "The slow approach to the solving the rest of this harder puzzle took " + String(SecondsAfter(t1, t2)) + &
-							" seconds.")
-	return
-end if
-
-// Step 4: check if none possible
-if lbNonePossible then
-	// (4) (a) move to next possible unsolved digit in this square, if there is one, with Step 3 clearing results after that
-	if lSquare.possiblesIndex < UpperBound(lSquare.possibles) then
-		goto STEP_3
-	else
-		// (4) (b) backtrack to previous square in the stack if possible
-		if stackPointer > 1 then
-			stackPointer --
-			iiUnsolvedIndex = backtrackingStack[stackPointer]
-			goto STEP_3
-		end if
-	end if
-else
-	// Step 5: there are possibles after the digit we tried; move on to next unsolved square and try things
-	for j = iiUnsolvedIndex + 1 to UpperBound(iuUnsolvedSquares)
-		if iuUnsolvedSquares[j].ibDigitsVisible then
-			iiUnsolvedIndex = j
-			stackPointer = UpperBound(backtrackingStack) + 1
-			backtrackingStack[stackPointer] = j
-			goto STEP_3
-		end if
-	next
-	// Should be impossible to get here
-	MessageBox("Sudoku", "Got to a point in the slow approach that should be impossible.")
-end if
-
-
-end subroutine
-
-public function boolean wf_any_unsolvable ();// Return TRUE if any of the squares we are working through in backtracking solving are unsolvable.
-// We only check from iiUnsolvedIndex + 1 in the list because the earlier ones must have a result in them.
-
-int i
-u_square lSquare
-
-for i = iiUnsolvedIndex + 1 to UpperBound(iuUnsolvedSquares)
-	lSquare = iuUnsolvedSquares[i]
-	if lSquare.uf_is_unsolvable() then 
-		return TRUE
-	end if
-next
-
-return FALSE
-end function
-
 public function boolean wf_main_solve_steps (ref boolean abdone, ref boolean abstop, ref boolean abnonepossible);// Do the two regular solving steps in a loop, until nothing further can be done.
 // Return whether anything was solved during these steps, and set all of abDone, abStop and abNonePossible.
 // Return immediately if abStop or abNonePossible are set.
@@ -863,6 +772,8 @@ cb_load.TabOrder = 104
 cb_clear.TabOrder = 105
 cb_help.TabOrder = 106
 cb_switch.TabOrder = 107
+cb_options.TabOrder = 108
+
 end subroutine
 
 private function boolean wf_is_puzzle_clear ();// Return TRUE if no squares of the puzzle have anything in them (it's "clear"), FALSE otherwise.
@@ -900,10 +811,228 @@ cb_step.Enabled = FALSE
 
 ibStarted = FALSE
 ibStepping = FALSE
-ibDoingBacktrackingSolve = FALSE
+
+ilPausesDuration = 0
+
+end subroutine
+
+public subroutine wf_copilot_alt_solution ();/*
+Alright Dan — here’s the **full PowerScript Sudoku solver rewritten to use decimal bitmasks**, fully optimized for PowerBuilder’s 1‑based arrays and 32‑bit `long` type.
+
+This version avoids scanning rows/columns/boxes and instead uses constant‑time mask checks. It’s significantly faster than the loop‑based version.
+
+---
+
+# ✅ **PowerScript Sudoku Solver Using Decimal Bitmasks**
+
+### Data structures
+You need three mask arrays:
+
+```powerscript
+long rowMask[9]
+long colMask[9]
+long boxMask[9]
+```
+
+Each mask is a 9‑digit decimal number where each digit is either:
+
+- `0` → digit not used  
+- `1` → digit used  
+
+Example:  
+`001010001` means digits 3, 6, and 9 are used.
+
+---
+
+# 📌 **Helper: Get Box Index (1–9)**
+
+```powerscript
+integer function get_box (integer row, integer col)
+    return ((row - 1) / 3) * 3 + ((col - 1) / 3) + 1
+end function
+```
+
+---
+
+# 📌 **Helper: Check if digit is allowed**
+
+```powerscript
+boolean function is_allowed (long mask, integer digit)
+    long bit = Long(10 ^ (digit - 1))
+    return ((mask / bit) mod 10) = 0
+end function
+```
+
+---
+
+# 📌 **Helper: Set digit in mask**
+
+```powerscript
+long function set_digit (long mask, integer digit)
+    return mask + Long(10 ^ (digit - 1))
+end function
+```
+
+---
+
+# 📌 **Helper: Clear digit in mask**
+
+```powerscript
+long function clear_digit (long mask, integer digit)
+    return mask - Long(10 ^ (digit - 1))
+end function
+```
+
+---
+
+# 📌 **Initialize masks from the starting board**
+
+```powerscript
+subroutine init_masks (integer board[9,9], &
+                       long rowMask[9], &
+                       long colMask[9], &
+                       long boxMask[9])
+
+    integer r, c, d, b
+
+    for r = 1 to 9
+        rowMask[r] = 0
+        colMask[r] = 0
+        boxMask[r] = 0
+    next
+
+    for r = 1 to 9
+        for c = 1 to 9
+            d = board[r,c]
+            if d > 0 then
+                b = get_box(r,c)
+                rowMask[r] = set_digit(rowMask[r], d)
+                colMask[c] = set_digit(colMask[c], d)
+                boxMask[b] = set_digit(boxMask[b], d)
+            end if
+        next
+    next
+end subroutine
+```
+
+---
+
+# 📌 **Find next empty cell**
+
+```powerscript
+boolean function find_empty (integer board[9,9], &
+                             ref integer row, &
+                             ref integer col)
+
+    integer r, c
+    for r = 1 to 9
+        for c = 1 to 9
+            if board[r,c] = 0 then
+                row = r
+                col = c
+                return TRUE
+            end if
+        next
+    next
+
+    return FALSE
+end function
+```
+
+---
+
+# 🚀 **Main Solver Using Bitmasks**
+
+```powerscript
+boolean function solve_sudoku (integer board[9,9], &
+                               long rowMask[9], &
+                               long colMask[9], &
+                               long boxMask[9])
+
+    integer row, col
+    if not find_empty(board, row, col) then
+        return TRUE   // solved
+    end if
+
+    integer digit
+    integer box = get_box(row, col)
+
+    for digit = 1 to 9
+
+        if is_allowed(rowMask[row], digit) and &
+           is_allowed(colMask[col], digit) and &
+           is_allowed(boxMask[box], digit) then
+
+            // Place digit
+            board[row,col] = digit
+            rowMask[row] = set_digit(rowMask[row], digit)
+            colMask[col] = set_digit(colMask[col], digit)
+            boxMask[box] = set_digit(boxMask[box], digit)
+
+            if solve_sudoku(board, rowMask, colMask, boxMask) then
+                return TRUE
+            end if
+
+            // Undo
+            board[row,col] = 0
+            rowMask[row] = clear_digit(rowMask[row], digit)
+            colMask[col] = clear_digit(colMask[col], digit)
+            boxMask[box] = clear_digit(boxMask[box], digit)
+
+        end if
+
+    next
+
+    return FALSE
+end function
+```
+
+---
+
+# 🎉 **Usage Example**
+
+```powerscript
+integer board[9,9]
+long rowMask[9], colMask[9], boxMask[9]
+
+// Fill board[...] with your puzzle (0 = empty)
+
+init_masks(board, rowMask, colMask, boxMask)
+
+if solve_sudoku(board, rowMask, colMask, boxMask) then
+    MessageBox("Sudoku", "Solved")
+else
+    MessageBox("Sudoku", "No solution")
+end if
+```
+
+---
+
+# 🧠 Performance Notes
+
+This version is **much faster** than the loop‑based version because:
+
+- Checking validity is constant‑time  
+- No scanning rows/columns/boxes  
+- Masks update instantly  
+- Backtracking becomes dramatically more efficient  
+
+On typical puzzles, this runs **3–10× faster** in PowerScript.
+
+---
+
+If you want, I can also give you:
+
+- a version that chooses the cell with the *fewest possible candidates* (huge speed boost)  
+- a DataWindow‑based UI solver  
+- or a version that prints candidate sets for debugging  
+
+Just tell me what you want next.
+*/
 end subroutine
 
 on w_sudoku_base.create
+this.cb_options=create cb_options
 this.cb_switch=create cb_switch
 this.cb_step=create cb_step
 this.cb_help=create cb_help
@@ -929,7 +1058,8 @@ this.ln_horiz_thin_4=create ln_horiz_thin_4
 this.ln_horiz_thick_2=create ln_horiz_thick_2
 this.ln_horiz_thin_5=create ln_horiz_thin_5
 this.ln_horiz_thin_6=create ln_horiz_thin_6
-this.Control[]={this.cb_switch,&
+this.Control[]={this.cb_options,&
+this.cb_switch,&
 this.cb_step,&
 this.cb_help,&
 this.cb_clear,&
@@ -957,6 +1087,7 @@ this.ln_horiz_thin_6}
 end on
 
 on w_sudoku_base.destroy
+destroy(this.cb_options)
 destroy(this.cb_switch)
 destroy(this.cb_step)
 destroy(this.cb_help)
@@ -1032,6 +1163,9 @@ if lsKey > "" then
 	if lsKey = " " then lsKey = ""
 	if wf_check_allowed_result(iiClickedRow, iiClickedCol, lsKey, VERBOSE) then
 		lSquare.uf_set_result(lsKey, NOT (ibStarted or lSquare.ibDigitsVisible))
+		if wf_is_puzzle_solved() then
+			MessageBox("Sudoku", "You have solved the puzzle!")
+		end if
 	end if
 end if
 
@@ -1083,7 +1217,7 @@ event clicked;// Open the PDF help file
 
 String lsFile
 
-lsFile = GetCurrentDirectory() + "\Sudoku.pdf"
+lsFile = gsCurrentDirectory + "\Sudoku.pdf"
 
 if Not FileExists(lsFile) then
 	MessageBox("Sudoku", "Sorry, the Help file " + lsFile + " was not found in the program's directory.")
@@ -1166,7 +1300,7 @@ if isSaveFile > "" then
 	lsFileName = Mid(isSaveFile, liPos + 1)
 	lsInitDir = Left(isSaveFile, liPos - 1)
 else
-	lsInitDir = GetCurrentDirectory()
+	lsInitDir = gsCurrentDirectory
 	lsPathName = lsInitDir
 	// lsFileName = "save.sud"
 end if
@@ -1273,7 +1407,7 @@ if isSaveFile > "" then
 	lsFileName = Mid(isSaveFile, liPos + 1)
 	lsInitDir = Left(isSaveFile, liPos - 1)
 else
-	lsInitDir = GetCurrentDirectory()
+	lsInitDir = gsCurrentDirectory
 	lsPathName = lsInitDir + "\save.sud"
 	lsFileName = "save.sud"
 end if
@@ -1560,5 +1694,23 @@ end if
 gbSwitch = TRUE
 Close(Parent)
 
+end event
+
+type cb_options from commandbutton within w_sudoku_base
+integer x = 1024
+integer y = 2024
+integer width = 293
+integer height = 112
+integer taborder = 40
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+string text = "O&ptions"
+end type
+
+event clicked;Open(w_options)
 end event
 

@@ -61,10 +61,6 @@ boolean ibIsOriginal // is the result part of the original puzzle
 int iiRow, iiCol // position of this square in the puzzle
 int iiBox // the 3x3 box it is in, in the puzzle
 
-int possibles[] // when doing backtrack solving, this stores the unsolved digits at the start of the process, 
-							// so they can be restored when we have to backtrack
-int possiblesIndex // index in the possibles of which one we have tried (0 at start of each backtracking pass)
-
 StaticText istDigits[] // list of the 1-6 or 1-9 digit static text objects in order
 
 // values for the abChangeOther 2nd arg to the uf_change* functions
@@ -89,13 +85,10 @@ public subroutine uf_clear_all ()
 public subroutine uf_doubleclick (string asdigit)
 public function string uf_save_value ()
 public subroutine uf_reset_color ()
-public subroutine uf_record_possibles ()
-public subroutine uf_reset_possibles ()
 public function boolean uf_is_possible (integer aidigit)
 public function boolean uf_is_result_original ()
 public subroutine uf_set_possible (integer aidigit, boolean abpossible)
 public subroutine uf_set_result_original (boolean aboriginal)
-public function boolean uf_is_unsolvable ()
 public subroutine uf_initialize (integer airowscols, readonly w_sudoku_base aw_sudoku)
 end prototypes
 
@@ -121,11 +114,12 @@ public subroutine uf_change_digits_visibility (boolean abvisible, boolean abchan
 StaticText lSt
 int i
 
-for i = 1 to iiRowsCols
-	iStDigits[i].Visible = abVisible
-	iStDigits[i].Enabled = abVisible
-next
-
+if gbShowSmallDigits then
+	for i = 1 to iiRowsCols
+		iStDigits[i].Visible = abVisible
+		iStDigits[i].Enabled = abVisible
+	next
+end if
 
 ibDigitsVisible = abVisible
 
@@ -203,10 +197,6 @@ public subroutine uf_clear_all ();// Clear everything in this square, leaving bo
 int i
 int empty[]
 
-// clear stuff used in backtracking
-possibles = empty
-possiblesIndex = 0
-
 if ibDigitsVisible then uf_change_digits_visibility(FALSE, NO_CHANGE_OTHER)
 if ibResultVisible then uf_change_result_visibility(FALSE, NO_CHANGE_OTHER)
 
@@ -271,35 +261,13 @@ if backColor <> llColor then backColor = llColor
 
 end subroutine
 
-public subroutine uf_record_possibles ();// Record the still possible digits in this square in our possibles array (for the backtracking algorithm).
-
-int i, j, empty[]
-
-possibles = empty
-
-for i = 1 to iiRowsCols
-	if uf_is_possible(i) then
-		j++
-		possibles[j] = i
-	end if
-next
-
-end subroutine
-
-public subroutine uf_reset_possibles ();// Reset the possibles in this square from the possibles array, so we can start over on its options
-
-int i
-
-for i = 1 to UpperBound(possibles)
-	uf_set_possible(possibles[i], POSSIBLE)
-next
-
-possiblesIndex = 0
-end subroutine
-
 public function boolean uf_is_possible (integer aidigit);// Return whether or not the digit aiDigit is still possible in this square
 
-return iStDigits[aiDigit].Weight = 700
+if gbShowSmallDigits then
+	return iStDigits[aiDigit].Weight = 700
+else
+	return iStDigits[aiDigit].Tag = "Y"
+end if
 end function
 
 public function boolean uf_is_result_original ();// Return whether or not the displayed result value is an original puzzle value (as opposed to a solved one)
@@ -311,6 +279,13 @@ public subroutine uf_set_possible (integer aidigit, boolean abpossible);// Set t
 // by changing itsbold and italic settings
 
 int liWeight
+
+if NOT gbShowSmallDigits then
+	String lsTag = "N"
+	if abPossible then lsTag = "Y"
+	iStDigits[aiDigit].Tag = lsTag
+	return
+end if
 
 if abPossible then 
 	liWeight = 700
@@ -338,19 +313,6 @@ ibIsOriginal = abOriginal
 
 end subroutine
 
-public function boolean uf_is_unsolvable ();// Return TRUE if this square is unsolvable (no possibles), FALSE otherwise.
-// Since this is only used when doing the backtrack solving, we only check the recorded possibles in the square.
-
-int i
-
-for i = 1 to UpperBound(possibles)
-	if uf_is_possible(possibles[i]) then return FALSE
-next
-
-return TRUE
-
-end function
-
 public subroutine uf_initialize (integer airowscols, readonly w_sudoku_base aw_sudoku);// Initialization and construction
 
 iiRowsCols = aiRowsCols // will either be 6 or 9
@@ -369,6 +331,13 @@ if iiRowsCols = 9 then
 	iStDigits[8] = st_8
 	iStDigits[9] = st_9
 end if
+
+int i
+
+for i = 1 to iiRowsCols
+	iStDigits[i].Tag = "Y" // "Y" means possible, "N" means not possible - start assuming possible
+next
+
 end subroutine
 
 on u_square.create
