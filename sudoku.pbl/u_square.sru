@@ -1,5 +1,5 @@
 ﻿forward
-global type u_square from userobject
+global type u_square from u_square_base
 end type
 type st_result from statictext within u_square
 end type
@@ -23,13 +23,7 @@ type st_1 from statictext within u_square
 end type
 end forward
 
-global type u_square from userobject
-integer width = 265
-integer height = 192
-long backcolor = 67108864
-string text = "none"
-long tabtextcolor = 33554432
-long picturemaskcolor = 536870912
+global type u_square from u_square_base
 event ue_bnclicked pbm_lbuttonclk
 st_result st_result
 st_7 st_7
@@ -51,24 +45,7 @@ type variables
 // When showing the digits 1-6 or 1-9, ones considered to be possible for the square are bold, not possible ones are 
 //    normal weight and italic.
 
-int iiRowsCols // number of rows and columns in the puzzle, and number of possible digits in this square
-w_sudoku_base iw_sudoku // parent window that owns this
-
-boolean ibDigitsVisible
-boolean ibResultVisible
-boolean ibIsOriginal // is the result part of the original puzzle
-
-int iiRow, iiCol // position of this square in the puzzle
-int iiBox // the 3x3 box it is in, in the puzzle
-
 StaticText istDigits[] // list of the 1-6 or 1-9 digit static text objects in order
-
-// values for the abChangeOther 2nd arg to the uf_change* functions
-constant boolean CHANGE_OTHER = TRUE
-constant boolean NO_CHANGE_OTHER = FALSE
-
-constant long ilButtonFace = 78567654
-constant long ilWhite = RGB(255, 255, 255)
 
 end variables
 
@@ -90,22 +67,17 @@ public function boolean uf_is_result_original ()
 public subroutine uf_set_possible (integer aidigit, boolean abpossible)
 public subroutine uf_set_result_original (boolean aboriginal)
 public subroutine uf_initialize (integer airowscols, readonly w_sudoku_base aw_sudoku)
+public function string uf_result_text ()
 end prototypes
 
-event ue_bnclicked;// Handle a single click on this square; tell the window which square was clicked
+event ue_bnclicked;call super::ue_bnclicked;// Handle a single click on this square; tell the window which square was clicked
 
-iw_sudoku.wf_clear_selection()
-
-iw_sudoku.iiClickedRow = iiRow
-iw_sudoku.iiClickedCol  = iiCol
-
-this.backColor = 12639424 // Mint
-this.SetFocus()
 end event
 
 public subroutine uf_hide_digits ();// make the iiRowsCols small digits invisible
 
-uf_change_digits_visibility(FALSE, CHANGE_OTHER)
+super::uf_hide_digits()
+
 end subroutine
 
 public subroutine uf_change_digits_visibility (boolean abvisible, boolean abchangeother);// Flip the visibility and enabled status of the iiRowsCols small digits to abVisible.
@@ -121,15 +93,14 @@ if gbShowSmallDigits then
 	next
 end if
 
-ibDigitsVisible = abVisible
-
-if abChangeOther then uf_change_result_visibility(NOT abVisible, NO_CHANGE_OTHER)
+super::uf_change_digits_visibility(abVisible, abChangeOther) // do common things
 
 end subroutine
 
 public subroutine uf_show_digits ();// make the iiRowsCols small digits visible and the result invisible
 
-uf_change_digits_visibility(TRUE, CHANGE_OTHER)
+super::uf_show_digits()
+
 end subroutine
 
 public subroutine uf_change_result_visibility (boolean abvisible, boolean abchangeother);// Flip the visibility and enabled status of the result digit to abVisible.
@@ -138,20 +109,20 @@ public subroutine uf_change_result_visibility (boolean abvisible, boolean abchan
 st_result.Visible = abVisible
 st_result.Enabled = abVisible
 
-ibResultVisible = abVisible
-
-if ibDigitsVisible = abVisible and abChangeOther then uf_change_digits_visibility(NOT abVisible, NO_CHANGE_OTHER)
+super::uf_change_result_visibility(abVisible, abChangeOther) // do common parts
 
 end subroutine
 
 public subroutine uf_hide_result ();// make the result digit invisible
 
-uf_change_result_visibility(FALSE, CHANGE_OTHER)
+super::uf_hide_result()
+
 end subroutine
 
 public subroutine uf_show_result ();// make the result digit visible and the iiRowsCols small digits invisible
 
-uf_change_result_visibility(TRUE, CHANGE_OTHER)
+super::uf_show_result()
+
 end subroutine
 
 public subroutine uf_set_result (string asresult, boolean abisoriginal);// Set the result to be displayed, with the value abResult.
@@ -173,39 +144,13 @@ public subroutine uf_click (string asdigit);// Handle a single-click on one of t
 // If it's not a possibility, make it possible (if it's allowed!).
 // Also select the square.
 
-int liDigit
-boolean lbPossible
+super::uf_click(asDigit)
 
-liDigit = Integer(asDigit)
-lbPossible = uf_is_possible(liDigit)
-
-if NOT lbPossible then
-	if NOT iw_sudoku.wf_check_allowed_result(iiRow, iiCol, asDigit, VERBOSE) then
-		// can't make it possible!
-		goto CLICK_SQUARE
-	end if
-end if
-
-uf_set_possible(liDigit, NOT lbPossible)
-
-CLICK_SQUARE:
-TriggerEvent("ue_bnclicked")
 end subroutine
 
 public subroutine uf_clear_all ();// Clear everything in this square, leaving both parts not visible, the 1-iiRowsCols digits possible, and the result original
 
-int i
-int empty[]
-
-if ibDigitsVisible then uf_change_digits_visibility(FALSE, NO_CHANGE_OTHER)
-if ibResultVisible then uf_change_result_visibility(FALSE, NO_CHANGE_OTHER)
-
-for i = 1 to iiRowsCols
-	uf_set_possible(i, POSSIBLE)
-next
-
-// same for the result
-uf_set_result_original(ORIGINAL)
+super::uf_clear_all()
 
 end subroutine
 
@@ -213,15 +158,7 @@ public subroutine uf_doubleclick (string asdigit);// Handle a double-click on on
 // If it's allowed in that square, switch to it as a (non-bold) result.
 // Also select this square.
 
-int liDigit
-
-liDigit = Integer(asDigit)
-
-if iw_sudoku.wf_check_allowed_result(iiRow, iiCol, asDigit, VERBOSE) then
-	uf_set_result(asDigit, SOLVED)
-end if
-
-TriggerEvent("ue_bnclicked")
+super::uf_doubleclick(asDigit)
 
 end subroutine
 
@@ -245,18 +182,9 @@ end function
 public subroutine uf_reset_color ();// Reset the colour of this square to its default setting, based on what box it is in
 
 long llColor
-boolean ibWhite
 
-if iiRowsCols = 9 then
-	ibWhite = (Mod(iiBox, 2) = 1)
-else
-	ibWhite = (iiBox = 1 or iiBox = 4 or iiBox = 5) // bit weird in 6x6 puzzle!
-end if
-if ibWhite then
-	llColor = ilWhite
-else
-	llColor = ilButtonFace
-end if
+llColor = uf_calc_color()
+
 if backColor <> llColor then backColor = llColor
 
 end subroutine
@@ -315,8 +243,7 @@ end subroutine
 
 public subroutine uf_initialize (integer airowscols, readonly w_sudoku_base aw_sudoku);// Initialization and construction
 
-iiRowsCols = aiRowsCols // will either be 6 or 9
-iw_sudoku = aw_sudoku
+super::uf_initialize(aiRowsCols, aw_sudoku) // do common parts
 
 // make the array of the iiRowsCols digit controls, for easy indexed access
 iStDigits[1] = st_1
@@ -340,7 +267,14 @@ next
 
 end subroutine
 
+public function string uf_result_text ();// Just return the text in st_result
+
+return st_result.Text
+end function
+
 on u_square.create
+int iCurrent
+call super::create
 this.st_result=create st_result
 this.st_7=create st_7
 this.st_8=create st_8
@@ -351,19 +285,21 @@ this.st_6=create st_6
 this.st_3=create st_3
 this.st_2=create st_2
 this.st_1=create st_1
-this.Control[]={this.st_result,&
-this.st_7,&
-this.st_8,&
-this.st_9,&
-this.st_4,&
-this.st_5,&
-this.st_6,&
-this.st_3,&
-this.st_2,&
-this.st_1}
+iCurrent=UpperBound(this.Control)
+this.Control[iCurrent+1]=this.st_result
+this.Control[iCurrent+2]=this.st_7
+this.Control[iCurrent+3]=this.st_8
+this.Control[iCurrent+4]=this.st_9
+this.Control[iCurrent+5]=this.st_4
+this.Control[iCurrent+6]=this.st_5
+this.Control[iCurrent+7]=this.st_6
+this.Control[iCurrent+8]=this.st_3
+this.Control[iCurrent+9]=this.st_2
+this.Control[iCurrent+10]=this.st_1
 end on
 
 on u_square.destroy
+call super::destroy
 destroy(this.st_result)
 destroy(this.st_7)
 destroy(this.st_8)

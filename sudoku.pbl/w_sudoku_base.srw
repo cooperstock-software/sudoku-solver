@@ -122,9 +122,9 @@ type variables
 int iiXpositions[] = { 9, 279,549,823,1093,1367,1641,1911,2181 }
 int iiYpositions[] = { 8, 208, 404, 604, 800, 996, 1196, 1392, 1588 }
 
-u_square iuSquares[9, 9] // first index is row, 2nd is column
-u_square iuColumns[9, 9] // first index is column, 2nd is row
-u_square iuBoxes[9, 9] // first index is which 9x9 box of squares, 2nd is square within that
+u_square_base iuSquares[9, 9] // first index is row, 2nd is column
+u_square_base iuColumns[9, 9] // first index is column, 2nd is row
+u_square_base iuBoxes[9, 9] // first index is which 9x9 box of squares, 2nd is square within that
 
 int iiRowsCols // number of rows and columns in the puzzle - could be 6 or 9
 
@@ -147,6 +147,7 @@ constant UnsignedLong FORMAT_MESSAGE_FROM_SYSTEM = 4096 // used with external me
 
 boolean ibStarted // have we clicked the Start button (and not done a Clear) - locks original results
 boolean ibStepping // are we working step by step with messages after every step
+boolean ibOldSquares = FALSE // if TRUE, use u_square, if FALSE, use u_square_dw (which is faster!)
 
 // used in timing
 long ilPausesDuration
@@ -161,9 +162,9 @@ public subroutine wf_reset_backcolors ()
 public subroutine wf_bubble_result (integer airow, integer aicol, string asdigit)
 public function string wf_get_last_error_message ()
 public subroutine wf_prepare_for_solve ()
-public subroutine wf_get_array_of_type (integer aitype, ref u_square aarray[9, 9])
+public subroutine wf_get_array_of_type (integer aitype, ref u_square_base aarray[9, 9])
 public function boolean wf_solve_singleton_squares (ref boolean abnonepossible)
-public function boolean wf_solve_row_col_box (ref u_square auarray[9, 9], integer aifirstindex, integer aidigit)
+public function boolean wf_solve_row_col_box (ref u_square_base auarray[9, 9], integer aifirstindex, integer aidigit)
 public function boolean wf_solve_rows_cols_boxes (ref boolean abstop, ref boolean abnonepossible)
 public function boolean wf_is_puzzle_solved ()
 public subroutine wf_full_solve ()
@@ -196,14 +197,14 @@ public function boolean wf_check_allowed_result (integer airow, integer aicol, s
 // Return TRUE if it's allowed, FALSE if not.
 
 int i
-u_square lSquare, lBoxSquare
+u_square_base lSquare, lBoxSquare
 
 if asDigit = "" then return TRUE // clearing is always allowed
 
 // check in this row
 for i = 1 to iiRowsCols
 	lSquare = iuSquares[aiRow, i]
-	if i <> aiCol and lSquare.ibResultVisible and lSquare.st_result.Text = asDigit then
+	if i <> aiCol and lSquare.ibResultVisible and lSquare.uf_result_text() = asDigit then
 		if abVerbose then
 			MessageBox("Sudoku", "You cannot put a " + asDigit + " in this square, because it already occurs in another " + &
 													 	"square in the same row.")
@@ -215,7 +216,7 @@ next
 // check in this column
 for i = 1 to iiRowsCols
 	lSquare = iuSquares[i, aiCol]
-	if i <> aiRow and lSquare.ibResultVisible and lSquare.st_result.Text = asDigit then
+	if i <> aiRow and lSquare.ibResultVisible and lSquare.uf_result_text() = asDigit then
 		if abVerbose then
 			MessageBox("Sudoku", "You cannot put a " + asDigit + " in this square, because it already occurs in another " + &
 													 	"square in the same column.")
@@ -229,7 +230,7 @@ lSquare = iuSquares[aiRow, aiCol]
 for i = 1 to iiRowsCols
 	lBoxSquare = iuBoxes[lSquare.iiBox, i]
 	if lBoxSquare.iiRow <> aiRow and lBoxSquare.iiCol <> aiCol and lBoxSquare.ibResultVisible and &
-			lBoxSquare.st_result.Text = asDigit then
+			lBoxSquare.uf_result_text() = asDigit then
 		if abVerbose then
 			MessageBox("Sudoku", "You cannot put a " + asDigit + " in this square, because it already occurs in another " + &
 													 	"square in the same 3 x 3 box.")
@@ -257,7 +258,7 @@ public subroutine wf_bubble_result (integer airow, integer aicol, string asdigit
 
 int liDigit
 int i
-u_square lSquare, lBoxSquare
+u_square_base lSquare, lBoxSquare
 StaticText lSt
 
 liDigit = Integer(asDigit)
@@ -312,13 +313,13 @@ end function
 public subroutine wf_prepare_for_solve ();// Prepare for solving the puzzle by re-bubbling all results in squares across their rows, down their columns, and in their boxes.
 
 int row, col
-u_square lSquare
+u_square_base lSquare
 
 // First reset all squares with digits in them (or that are empty)
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
 		lSquare = iuSquares[row, col]
-		if NOT (lSquare.ibResultVisible and lSquare.st_result.text > "") then
+		if NOT (lSquare.ibResultVisible and lSquare.uf_result_text() > "") then
 			lSquare.uf_clear_all()
 			lSquare.uf_show_digits()
 		end if
@@ -329,15 +330,15 @@ next
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
 		lSquare = iuSquares[row, col]
-		if lSquare.ibResultVisible and lSquare.st_result.text > "" then
-			wf_bubble_result(row, col, lSquare.st_result.text)
+		if lSquare.ibResultVisible and lSquare.uf_result_text() > "" then
+			wf_bubble_result(row, col, lSquare.uf_result_text())
 		end if
 	next
 next
 
 end subroutine
 
-public subroutine wf_get_array_of_type (integer aitype, ref u_square aarray[9, 9]);CHOOSE CASE aiType
+public subroutine wf_get_array_of_type (integer aitype, ref u_square_base aarray[9, 9]);CHOOSE CASE aiType
 	CASE ROW_TYPE
 		aArray = iuSquares
 	CASE COL_TYPE
@@ -356,7 +357,7 @@ public function boolean wf_solve_singleton_squares (ref boolean abnonepossible);
 
 boolean lbSolvedOne
 int row, col, i, numVisible, visibleOne
-u_square lSquare
+u_square_base lSquare
 
 abNonePossible = FALSE
 
@@ -396,13 +397,13 @@ next
 return lbSolvedOne
 end function
 
-public function boolean wf_solve_row_col_box (ref u_square auarray[9, 9], integer aifirstindex, integer aidigit);// When passed in an array where the first index is rows, columns, or boxes, work through row/col/box number aiFirstIndex,
+public function boolean wf_solve_row_col_box (ref u_square_base auarray[9, 9], integer aifirstindex, integer aidigit);// When passed in an array where the first index is rows, columns, or boxes, work through row/col/box number aiFirstIndex,
 // looking for an unsolved square where the digit aiDigit only occurs in one of the iiRowsCols squares, and if found, solve it.
 // Return whether or not anything was solved.
 
 boolean lbSolvedOne
 int secondIndex, numOccurrences, occurrenceIndex
-u_square lSquare
+u_square_base lSquare
 StaticText lSt
 
 numOccurrences = 0
@@ -491,12 +492,12 @@ end function
 public function boolean wf_is_puzzle_solved ();// Return whether or not the puzzle is solved
 
 int row, col
-u_square lSquare
+u_square_base lSquare
 
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
 		lSquare = iuSquares[row, col]
-		if NOT (lSquare.ibResultVisible and lSquare.st_result.Text > "") then 
+		if NOT (lSquare.ibResultVisible and lSquare.uf_result_text() > "") then 
 			return FALSE
 		end if
 	next
@@ -742,12 +743,20 @@ end subroutine
 public subroutine wf_open ();// Replaces Open event, called after iiRowsCols is set
 
 int row, col, boxNum, boxPos
-u_square luSquare
+u_square_base luSquare
+u_square luSquares[9, 9]
+u_square_dw luSquares_dw[9, 9]
 
-// create the squares, as objects of type u_square, and initialize them appropriately
+// create the squares, as objects inherited from the base type u_square_base, and initialize them appropriately
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
-		OpenUserObject(iuSquares[row,col], iiXpositions[col] + 46, iiYpositions[row] + 36)
+		if ibOldSquares then
+			OpenUserObject(luSquares[row,col], iiXpositions[col] + 46, iiYpositions[row] + 36)
+			iuSquares[row, col] = luSquares[row, col]
+		else
+			OpenUserObject(luSquares_dw[row,col], iiXpositions[col] + 46, iiYpositions[row] + 36)
+			iuSquares[row, col] = luSquares_dw[row, col]
+		end if
 		luSquare = iuSquares[row,col]
 		luSquare.uf_initialize(iiRowsCols, this)
 		luSquare.TabOrder = (row - 1) * iiRowsCols + col
@@ -1125,7 +1134,7 @@ if wf_handle_navigation_keys(key, keyflags) then return
 if keyFlags <> 0 then return
 
 String lsKey
-u_square lSquare
+u_square_base lSquare
 boolean lbIsOriginal
 
 lSquare = iuSquares[iiClickedRow, iiClickedCol]
@@ -1489,7 +1498,7 @@ end type
 event clicked;// show the 1-iiRowsCols digits in all squares that don't have a result digit in them or already have the 1-iiRowsCols digits in them
 
 int row, col
-u_square lSquare
+u_square_base lSquare
 
 wf_set_redraw_all(FALSE)
 

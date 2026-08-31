@@ -1,0 +1,14 @@
+﻿global type gf_bool_to_01 from function_object
+end type
+
+forward prototypes
+global function integer gf_bool_to_01 (boolean abvalue)
+end prototypes
+
+global function integer gf_bool_to_01 (boolean abvalue);// Convert a boolean to 1 (for TRUE) or 0 (for FALSE)
+
+if abValue then return 1
+
+return 0
+end function
+

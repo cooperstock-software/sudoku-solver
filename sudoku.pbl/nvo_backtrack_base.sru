@@ -11,7 +11,7 @@ type variables
 // Base object for backtracking solutions
 
 w_sudoku_base iw_sudoku
-u_square iuSquares[9, 9]
+u_square_base iuSquares[9, 9]
 int iiRowsCols
 end variables
 

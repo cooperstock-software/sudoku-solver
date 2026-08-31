@@ -65,15 +65,15 @@ private subroutine uf_fill_board (ref long alboard[81]);// Fill the 1-based 1D a
 
 int row, col, i
 string s
-u_square lSquare
+u_square_base lSquare
 
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
 		i++
 		alBoard[i] = 0
 		lSquare = iuSquares[row, col]
-		if lSquare.st_result.Visible then
-			s = Trim(lSquare.st_result.Text)
+		if lSquare.ibResultVisible then
+			s = Trim(lSquare.uf_result_text())
 			if s > "" then
 				alBoard[i] = Integer(s)
 			end if
@@ -86,13 +86,13 @@ end subroutine
 public subroutine uf_store_results (readonly long alboard[81]);// Store back the results from the 1-based 1D array alBoard into our display
 
 int row, col, i
-u_square lSquare
+u_square_base lSquare
 
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
 		i++
 		lSquare = iuSquares[row, col]
-		if NOT lSquare.st_result.Visible then
+		if NOT lSquare.ibResultVisible then
 			lSquare.uf_set_result(String(alBoard[i]), SOLVED)
 		end if
 	next

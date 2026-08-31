@@ -64,7 +64,7 @@ public subroutine uf_setup_board (ref integer board[9, 9]);// New Backtracking H
 // Set up the initial Board array of current values, 0 for no value.
 
 int row, col
-u_square lSquare
+u_square_base lSquare
 string s
 
 for row = 1 to iiRowsCols
@@ -72,7 +72,7 @@ for row = 1 to iiRowsCols
 		board[row, col] = 0
 		lSquare = iuSquares[row, col]
 		if lSquare.ibResultVisible then
-			s = lSquare.st_result.Text
+			s = lSquare.uf_result_text()
 			if s > "" then
 				board[row, col] = Integer(s)
 			end if
@@ -135,7 +135,7 @@ if not uf_find_empty(board, REF row, REF col) then
 end if
 
 integer digit, box
-u_square lSquare
+u_square_base lSquare
 
 lSquare = iuSquares[row,col]
 box = lSquare.iiBox
@@ -182,7 +182,7 @@ private subroutine uf_transfer_back (readonly integer board[9, 9]);// New Backtr
 // Transfer results back to our UI from the solved board.
 
 int row, col
-u_square lSquare
+u_square_base lSquare
 
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
