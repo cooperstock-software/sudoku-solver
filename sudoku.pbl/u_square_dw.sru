@@ -62,7 +62,6 @@ int i
 
 for i = 1 to iiRowsCols
 	iStDigits[i].Tag = "Y"
-	// dw_1.Modify("st_" + String(i) + ".Tag = 'Y'") // "Y" means possible, "N" means not possible - start assuming possible
 next
 
 end subroutine
@@ -75,7 +74,6 @@ int i
 if gbShowSmallDigits then
 	for i = 1 to iiRowsCols
 		iStDigits[i].Visible = gf_bool_to_01(abVisible)
-		// dw_1.Modify("st_" + String(i) + ".Visible = " + String(gf_bool_to_01(abVisible)))
 		// set the object's Enabled property to abVisible // don't think this is relevant with the DW
 	next
 end if
@@ -165,17 +163,15 @@ public function boolean uf_is_possible (integer aidigit);// Return whether or no
 
 if gbShowSmallDigits then
 	return iStDigits[aiDigit].Font.Weight = "700"
-	// return dw_1.Describe("st_" + String(aiDigit) + ".Font.Weight") = "700"
 else
 	return iStDigits[aiDigit].Tag = "Y"
-	// return dw_1.Describe("st_" + String(aiDigit) + ".Tag") = "Y"
 end if
 
 end function
 
 public function boolean uf_is_result_original ();// Return whether or not the displayed result value is an original puzzle value (as opposed to a solved one)
 
-return idwo.st_result.Font.Weight = 700
+return idwo.st_result.Font.Weight = "700"
 
 end function
 
@@ -188,7 +184,6 @@ if NOT gbShowSmallDigits then
 	String lsTag = "N"
 	if abPossible then lsTag = "Y"
 	iStDigits[aiDigit].Tag = lsTag
-	// dw_1.Modify("st_" + String(aiDigit) + ".Tag = '" + lsTag + "'")
 	return
 end if
 
@@ -200,8 +195,6 @@ end if
 
 iStDigits[aiDigit].Font.Weight = liWeight
 iStDigits[aiDigit].Font.Italic = gf_bool_to_01(NOT abPossible)
-//dw_1.Modify("st_" + String(aiDigit) + ".Font.Weight = " + String(liWeight))
-//dw_1.Modify("st_" + String(aiDigit) + ".Font.Italic = " + String(gf_bool_to_01(NOT abPossible)))
 
 end subroutine
 
