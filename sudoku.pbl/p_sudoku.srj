@@ -1,5 +1,5 @@
 ﻿EXE:sudoku.exe,,0,1,1,0,C:\Program Files (x86)\Appeon\Common\PowerBuilder\Runtime 25.0.0.3711
-CMP:0,0,0,2,0,0,0
+CMP:0,0,0,3,0,0,0
 COM:
 DES:Sudoku Solver
 CPY:Dan Cooperstock
@@ -10,5 +10,18 @@ FVS:2.1
 FVN:2,1,0,0
 MAN:0,asInvoker,0
 PBD:sudoku.pbl,,0
+OBJ:c:\sudoku\sudoku.pbl,w_options,w
+OBJ:c:\sudoku\sudoku.pbl,nvo_backtrack_c,u
+OBJ:c:\sudoku\sudoku.pbl,gf_milliseconds_after,f
+OBJ:c:\sudoku\sudoku.pbl,u_square,u
+OBJ:c:\sudoku\sudoku.pbl,w_sudoku_base,w
 OBJ:C:\Sudoku\sudoku.pbl,sudoku,a
-OBJ:c:\sudoku\sudoku.pbl,w_sudoku,w
+OBJ:c:\sudoku\sudoku.pbl,nvo_backtrack_pb,u
+OBJ:c:\sudoku\sudoku.pbl,u_square_dw,u
+OBJ:c:\sudoku\sudoku.pbl,gf_bool_to_01,f
+OBJ:c:\sudoku\sudoku.pbl,w_sudoku_6,w
+OBJ:c:\sudoku\sudoku.pbl,w_sudoku_9,w
+OBJ:c:\sudoku\sudoku.pbl,u_square_base,u
+OBJ:c:\sudoku\sudoku.pbl,nvo_backtrack_base,u
+OBJ:c:\sudoku\sudoku.pbl,nvo_settings,u
+OBJ:c:\sudoku\sudoku.pbl,dw_square,d

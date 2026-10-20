@@ -31,6 +31,7 @@ boolean gbReportDuration // do we report the # of seconds taken for a solve?
 boolean gbShowSmallDigits // do we show the small digits, or not?
 boolean gbUseC // use C code for backtracking solution rather than PB?
 boolean gbShowAttempts // in backtracking PB code, show digits being considered
+boolean gbDebug // are we in debug mode
 
 constant int SIMPLE_PROMPT_BACKTRACK = 1
 constant int SIMPLE_AUTO_BACKTRACK = 2
@@ -66,6 +67,10 @@ string webview2url = "https://developer.microsoft.com/en-us/microsoft-edge/webvi
 end type
 global sudoku sudoku
 
+type variables
+
+end variables
+
 on sudoku.create
 appname="sudoku"
 message=create message
@@ -93,6 +98,7 @@ giMethod = gnv_settings.uf_read_int("Method", SIMPLE_PROMPT_BACKTRACK)
 gbShowSmallDigits = gnv_settings.uf_read_boolean("ShowSmallDigits", TRUE)
 gbUseC = gnv_settings.uf_read_boolean("UseC", FALSE)
 gbShowAttempts = gnv_settings.uf_read_boolean("ShowAttempts", FALSE)
+gbDebug = gnv_settings.uf_read_boolean("Debug", FALSE)
 
 do while TRUE
 	if liRowsCols = 9 then

@@ -1,6 +1,10 @@
 ﻿forward
 global type w_sudoku_base from window
 end type
+type r_1 from rectangle within w_sudoku_base
+end type
+type cb_load_hardest from commandbutton within w_sudoku_base
+end type
 type cb_options from commandbutton within w_sudoku_base
 end type
 type cb_switch from commandbutton within w_sudoku_base
@@ -19,40 +23,6 @@ type cb_solve from commandbutton within w_sudoku_base
 end type
 type cb_start from commandbutton within w_sudoku_base
 end type
-type r_1 from rectangle within w_sudoku_base
-end type
-type ln_vert_thin_1 from line within w_sudoku_base
-end type
-type ln_vert_thin_2 from line within w_sudoku_base
-end type
-type ln_vert_thin_3 from line within w_sudoku_base
-end type
-type ln_vert_thin_4 from line within w_sudoku_base
-end type
-type ln_vert_thin_5 from line within w_sudoku_base
-end type
-type ln_vert_thin_6 from line within w_sudoku_base
-end type
-type ln_vert_thick_1 from line within w_sudoku_base
-end type
-type ln_vert_thick_2 from line within w_sudoku_base
-end type
-type ln_horiz_thin_1 from line within w_sudoku_base
-end type
-type ln_horiz_thin_2 from line within w_sudoku_base
-end type
-type ln_horiz_thick_1 from line within w_sudoku_base
-end type
-type ln_horiz_thin_3 from line within w_sudoku_base
-end type
-type ln_horiz_thin_4 from line within w_sudoku_base
-end type
-type ln_horiz_thick_2 from line within w_sudoku_base
-end type
-type ln_horiz_thin_5 from line within w_sudoku_base
-end type
-type ln_horiz_thin_6 from line within w_sudoku_base
-end type
 end forward
 
 global type w_sudoku_base from window
@@ -68,6 +38,8 @@ boolean center = true
 event ue_tabpressed pbm_keydown
 event ue_char pbm_char
 event ue_key pbm_keydown
+r_1 r_1
+cb_load_hardest cb_load_hardest
 cb_options cb_options
 cb_switch cb_switch
 cb_step cb_step
@@ -77,23 +49,6 @@ cb_load cb_load
 cb_save cb_save
 cb_solve cb_solve
 cb_start cb_start
-r_1 r_1
-ln_vert_thin_1 ln_vert_thin_1
-ln_vert_thin_2 ln_vert_thin_2
-ln_vert_thin_3 ln_vert_thin_3
-ln_vert_thin_4 ln_vert_thin_4
-ln_vert_thin_5 ln_vert_thin_5
-ln_vert_thin_6 ln_vert_thin_6
-ln_vert_thick_1 ln_vert_thick_1
-ln_vert_thick_2 ln_vert_thick_2
-ln_horiz_thin_1 ln_horiz_thin_1
-ln_horiz_thin_2 ln_horiz_thin_2
-ln_horiz_thick_1 ln_horiz_thick_1
-ln_horiz_thin_3 ln_horiz_thin_3
-ln_horiz_thin_4 ln_horiz_thin_4
-ln_horiz_thick_2 ln_horiz_thick_2
-ln_horiz_thin_5 ln_horiz_thin_5
-ln_horiz_thin_6 ln_horiz_thin_6
 end type
 global w_sudoku_base w_sudoku_base
 
@@ -119,8 +74,9 @@ type variables
 // Most of our instance variables are inherited from w_sudoku_base
 
 // positions for placing the squares at a given col index (for liXpositions) or row index (for liYpositions)
-int iiXpositions[] = { 9, 279,549,823,1093,1367,1641,1911,2181 }
-int iiYpositions[] = { 8, 208, 404, 604, 800, 996, 1196, 1392, 1588 }
+int iiXpositions[] = { 9, 278, 547, 822, 1091, 1360, 1635, 1904, 2175 }
+int iiYpositions[] = { 8, 204, 400, 600, 796, 992, 1192, 1388, 1584 }
+int iiYpositions6x6[] = { 8, 204, 404, 600, 800, 996 }
 
 u_square_base iuSquares[9, 9] // first index is row, 2nd is column
 u_square_base iuColumns[9, 9] // first index is column, 2nd is row
@@ -176,6 +132,7 @@ public subroutine wf_open ()
 private function boolean wf_is_puzzle_clear ()
 private subroutine wf_clear_all ()
 public subroutine wf_copilot_alt_solution ()
+public subroutine wf_open_file (string asfilename)
 end prototypes
 
 public subroutine wf_rowcol_to_box (integer airow, integer aicol, ref integer aiboxnum, ref integer aiboxpos);/* Convert a row and column number to a box number and box position - both values 1 to iiRowsCols.
@@ -742,22 +699,41 @@ end subroutine
 
 public subroutine wf_open ();// Replaces Open event, called after iiRowsCols is set
 
-int row, col, boxNum, boxPos
+int row, col, boxNum, boxPos, yPositions[]
 u_square_base luSquare
 u_square luSquares[9, 9]
 u_square_dw luSquares_dw[9, 9]
+
+if gbDebug then
+	cb_load_hardest.Visible = TRUE
+	cb_load_hardest.Enabled = TRUE
+end if
+
+if iiRowsCols = 9 then
+	yPositions = iiYpositions
+else
+	yPositions = iiYpositions6x6
+end if
 
 // create the squares, as objects inherited from the base type u_square_base, and initialize them appropriately
 for row = 1 to iiRowsCols
 	for col = 1 to iiRowsCols
 		if ibOldSquares then
-			OpenUserObject(luSquares[row,col], iiXpositions[col] + 46, iiYpositions[row] + 36)
+			OpenUserObject(luSquares[row,col], iiXpositions[col] + 46, yPositions[row] + 36)
 			iuSquares[row, col] = luSquares[row, col]
 		else
-			OpenUserObject(luSquares_dw[row,col], iiXpositions[col] + 46, iiYpositions[row] + 36)
+			OpenUserObject(luSquares_dw[row,col], iiXpositions[col] + 46, yPositions[row] + 36)
 			iuSquares[row, col] = luSquares_dw[row, col]
 		end if
 		luSquare = iuSquares[row,col]
+		
+/* temp to know sizing
+if row = 1 and col = 1 then
+	MessageBox("Sudoku", "square in pixels is " + &
+		String(UnitsToPixels(lusquare.width, XUnitsToPixels!)) + " x " + &
+		String(UnitsToPixels(lusquare.height, YUnitsToPixels!)))
+end if
+*/
 		luSquare.uf_initialize(iiRowsCols, this)
 		luSquare.TabOrder = (row - 1) * iiRowsCols + col
 		luSquare.iiRow = row
@@ -814,9 +790,6 @@ this.SetRedraw(TRUE)
 wf_reset_backcolors()
 iiClickedRow = 0
 iiClickedCol = 0
-
-cb_solve.Enabled = FALSE
-cb_step.Enabled = FALSE
 
 ibStarted = FALSE
 ibStepping = FALSE
@@ -1040,7 +1013,71 @@ Just tell me what you want next.
 */
 end subroutine
 
+public subroutine wf_open_file (string asfilename);// Clear the puzzle and open the passed-in file
+
+int liFile, row, col, liLineLen, liCells
+long llRet
+boolean lbFirst, lbIsOriginal
+String lsLine, s, lsDigit
+
+if Not FileExists(asFileName) then
+	MessageBox("Suduko", "Cannot open file " + asFileName + " since it does not seem to exist.")
+	return
+end if
+
+wf_clear_all()
+
+liFile = FileOpen(asFileName, LineMode!, Read!, Shared!, Replace!, EncodingAnsi!)
+if liFile = -1 then 
+	MessageBox("Sudoku", "Cannot open file " + asFileName + ": " + wf_get_last_error_message())
+	return
+end if
+
+// Read the lines
+for row = 1 to iiRowsCols
+	llRet = FileReadEx(liFile, REF lsLine) // skip top or separator line
+	llRet = FileReadEx(liFile, REF lsLine)
+	if llRet < 0 then
+		MessageBox("Sudoku", "Error " + String(llRet) + " reading from file " + asFileName + ": " + wf_get_last_error_message())
+		FileClose(liFile)
+		return
+	end if
+	
+	// Check it is for the right size puzzle - line lengths seem to be either 4 x iiRowsCols, or one higher
+	if lbFirst then
+		lbFirst = FALSE
+		liLineLen = Len(lsLine)
+		if Mod(liLineLen, 2) = 1 then liLineLen --
+		liCells = liLineLen / 4
+		if liCells <> iiRowsCols then
+			MessageBox("Sudoku", "This appears to be a file saved from a " + String(liCells) + "x" + String(liCells) + &
+														 " Sudoku, rather than a " + String(iiRowsCols) + "x" + String(iiRowsCols) + " one.~n~n" + &
+														 "It cannot be loaded into this puzzle", Exclamation!)
+			FileClose(liFile)
+			return
+		end if
+	end if
+	
+	// parse the line and fill in the results
+	for col = 1 to iiRowsCols
+		s = Mid(lsLine, col * 4 - 2, 3)
+		lsDigit = Mid(s, 2, 1) 
+		if lsDigit = " " then CONTINUE // nothing in this square
+		lbIsOriginal = Left(s, 1) <> " "
+		iuSquares[row, col].uf_set_result(lsDigit, lbIsOriginal)
+	next
+next
+
+FileClose(liFile)
+
+// save for re-loads or re-saves, after successful save
+isSaveFile = asFileName
+
+end subroutine
+
 on w_sudoku_base.create
+this.r_1=create r_1
+this.cb_load_hardest=create cb_load_hardest
 this.cb_options=create cb_options
 this.cb_switch=create cb_switch
 this.cb_step=create cb_step
@@ -1050,24 +1087,9 @@ this.cb_load=create cb_load
 this.cb_save=create cb_save
 this.cb_solve=create cb_solve
 this.cb_start=create cb_start
-this.r_1=create r_1
-this.ln_vert_thin_1=create ln_vert_thin_1
-this.ln_vert_thin_2=create ln_vert_thin_2
-this.ln_vert_thin_3=create ln_vert_thin_3
-this.ln_vert_thin_4=create ln_vert_thin_4
-this.ln_vert_thin_5=create ln_vert_thin_5
-this.ln_vert_thin_6=create ln_vert_thin_6
-this.ln_vert_thick_1=create ln_vert_thick_1
-this.ln_vert_thick_2=create ln_vert_thick_2
-this.ln_horiz_thin_1=create ln_horiz_thin_1
-this.ln_horiz_thin_2=create ln_horiz_thin_2
-this.ln_horiz_thick_1=create ln_horiz_thick_1
-this.ln_horiz_thin_3=create ln_horiz_thin_3
-this.ln_horiz_thin_4=create ln_horiz_thin_4
-this.ln_horiz_thick_2=create ln_horiz_thick_2
-this.ln_horiz_thin_5=create ln_horiz_thin_5
-this.ln_horiz_thin_6=create ln_horiz_thin_6
-this.Control[]={this.cb_options,&
+this.Control[]={this.r_1,&
+this.cb_load_hardest,&
+this.cb_options,&
 this.cb_switch,&
 this.cb_step,&
 this.cb_help,&
@@ -1075,27 +1097,12 @@ this.cb_clear,&
 this.cb_load,&
 this.cb_save,&
 this.cb_solve,&
-this.cb_start,&
-this.r_1,&
-this.ln_vert_thin_1,&
-this.ln_vert_thin_2,&
-this.ln_vert_thin_3,&
-this.ln_vert_thin_4,&
-this.ln_vert_thin_5,&
-this.ln_vert_thin_6,&
-this.ln_vert_thick_1,&
-this.ln_vert_thick_2,&
-this.ln_horiz_thin_1,&
-this.ln_horiz_thin_2,&
-this.ln_horiz_thick_1,&
-this.ln_horiz_thin_3,&
-this.ln_horiz_thin_4,&
-this.ln_horiz_thick_2,&
-this.ln_horiz_thin_5,&
-this.ln_horiz_thin_6}
+this.cb_start}
 end on
 
 on w_sudoku_base.destroy
+destroy(this.r_1)
+destroy(this.cb_load_hardest)
 destroy(this.cb_options)
 destroy(this.cb_switch)
 destroy(this.cb_step)
@@ -1105,23 +1112,6 @@ destroy(this.cb_load)
 destroy(this.cb_save)
 destroy(this.cb_solve)
 destroy(this.cb_start)
-destroy(this.r_1)
-destroy(this.ln_vert_thin_1)
-destroy(this.ln_vert_thin_2)
-destroy(this.ln_vert_thin_3)
-destroy(this.ln_vert_thin_4)
-destroy(this.ln_vert_thin_5)
-destroy(this.ln_vert_thin_6)
-destroy(this.ln_vert_thick_1)
-destroy(this.ln_vert_thick_2)
-destroy(this.ln_horiz_thin_1)
-destroy(this.ln_horiz_thin_2)
-destroy(this.ln_horiz_thick_1)
-destroy(this.ln_horiz_thin_3)
-destroy(this.ln_horiz_thin_4)
-destroy(this.ln_horiz_thick_2)
-destroy(this.ln_horiz_thin_5)
-destroy(this.ln_horiz_thin_6)
 end on
 
 event key;// Catch digits being typed to put them into a square. Do it here, and pass it through to the square, because
@@ -1180,11 +1170,11 @@ end if
 
 end event
 
-event open;// This has been replaced by the Open even in inheritors, which set iiRowsCols and then call wf_open().
+event open;// This has been replaced by the Open event in inheritors, which set iiRowsCols and then call wf_open().
 end event
 
 type cb_step from commandbutton within w_sudoku_base
-integer x = 681
+integer x = 795
 integer y = 1864
 integer width = 265
 integer height = 112
@@ -1195,13 +1185,14 @@ fontcharset fontcharset = ansi!
 fontpitch fontpitch = variable!
 fontfamily fontfamily = swiss!
 string facename = "Tahoma"
-boolean enabled = false
 string text = "S&tep"
 end type
 
 event clicked;// Follow a bunch of steps to solve the puzzle, stopping after each step to tell what was done and give an option to stop
 
 ibStepping = TRUE
+
+if NOT ibStarted then cb_start.TriggerEvent(Clicked!)
 
 wf_full_solve()
 
@@ -1275,7 +1266,7 @@ wf_clear_all()
 end event
 
 type cb_load from commandbutton within w_sudoku_base
-integer x = 1330
+integer x = 1477
 integer y = 1864
 integer width = 265
 integer height = 112
@@ -1322,63 +1313,17 @@ end if
 
 // Check we can clear the puzzle
 if NOT wf_is_puzzle_clear() then
-	if MessageBox("Sudoku", "Is it OK to whatever is currently displayed, before Loading a puzzle?", Question!, YesNo!) <> 1 then
+	if MessageBox("Sudoku", "Is it OK to clear whatever is currently displayed, before Loading a puzzle?", Question!, YesNo!) <> 1 then
 		return
 	end if
 end if
 
-wf_clear_all()
-
-liFile = FileOpen(lsPathName, LineMode!, Read!, Shared!, Replace!, EncodingAnsi!)
-if liFile = -1 then 
-	MessageBox("Sudoku", "Cannot open file " + lsPathName + ": " + wf_get_last_error_message())
-	return
-end if
-
-// Read the lines
-for row = 1 to iiRowsCols
-	llRet = FileReadEx(liFile, REF lsLine) // skip top or separator line
-	llRet = FileReadEx(liFile, REF lsLine)
-	if llRet < 0 then
-		MessageBox("Sudoku", "Error " + String(llRet) + " reading from file " + lsPathName + ": " + wf_get_last_error_message())
-		FileClose(liFile)
-		return
-	end if
-	
-	// Check it is for the right size puzzle - line lengths seem to be either 4 x iiRowsCols, or one higher
-	if lbFirst then
-		lbFirst = FALSE
-		liLineLen = Len(lsLine)
-		if Mod(liLineLen, 2) = 1 then liLineLen --
-		liCells = liLineLen / 4
-		if liCells <> iiRowsCols then
-			MessageBox("Sudoku", "This appears to be a file saved from a " + String(liCells) + "x" + String(liCells) + &
-														 " Sudoku, rather than a " + String(iiRowsCols) + "x" + String(iiRowsCols) + " one.~n~n" + &
-														 "It cannot be loaded into this puzzle", Exclamation!)
-			FileClose(liFile)
-			return
-		end if
-	end if
-	
-	// parse the line and fill in the results
-	for col = 1 to iiRowsCols
-		s = Mid(lsLine, col * 4 - 2, 3)
-		lsDigit = Mid(s, 2, 1) 
-		if lsDigit = " " then CONTINUE // nothing in this square
-		lbIsOriginal = Left(s, 1) <> " "
-		iuSquares[row, col].uf_set_result(lsDigit, lbIsOriginal)
-	next
-next
-
-FileClose(liFile)
-
-// save for re-loads or re-saves, after successful save
-isSaveFile = lsPathName
+wf_open_file(lsPathName)
 
 end event
 
 type cb_save from commandbutton within w_sudoku_base
-integer x = 1024
+integer x = 1170
 integer y = 1864
 integer width = 265
 integer height = 112
@@ -1457,7 +1402,7 @@ isSaveFile = lsPathName
 end event
 
 type cb_solve from commandbutton within w_sudoku_base
-integer x = 366
+integer x = 480
 integer y = 1864
 integer width = 265
 integer height = 112
@@ -1468,13 +1413,14 @@ fontcharset fontcharset = ansi!
 fontpitch fontpitch = variable!
 fontfamily fontfamily = swiss!
 string facename = "Tahoma"
-boolean enabled = false
-string text = "S&olve"
+string text = "&Solve"
 end type
 
 event clicked;// Follow a bunch of steps to solve the puzzle
 
 ibStepping = FALSE
+
+if NOT ibStarted then cb_start.TriggerEvent(Clicked!)
 
 wf_full_solve()
 
@@ -1483,7 +1429,7 @@ end event
 type cb_start from commandbutton within w_sudoku_base
 integer x = 50
 integer y = 1864
-integer width = 265
+integer width = 407
 integer height = 112
 integer taborder = 10
 integer textsize = -10
@@ -1492,7 +1438,7 @@ fontcharset fontcharset = ansi!
 fontpitch fontpitch = variable!
 fontfamily fontfamily = swiss!
 string facename = "Tahoma"
-string text = "&Start"
+string text = "&Manual Play"
 end type
 
 event clicked;// show the 1-iiRowsCols digits in all squares that don't have a result digit in them or already have the 1-iiRowsCols digits in them
@@ -1515,9 +1461,6 @@ wf_prepare_for_solve() // re-bubble all of the results
 
 wf_set_redraw_all(TRUE)
 
-cb_solve.Enabled = TRUE
-cb_step.Enabled = TRUE
-
 ibStarted = TRUE
 
 end event
@@ -1525,155 +1468,11 @@ end event
 type r_1 from rectangle within w_sudoku_base
 long linecolor = 33554432
 integer linethickness = 6
-long fillcolor = 1073741824
+long fillcolor = 33554432
 integer x = 46
 integer y = 36
-integer width = 2455
-integer height = 1788
-end type
-
-type ln_vert_thin_1 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 320
-integer beginy = 36
-integer endx = 320
-integer endy = 1824
-end type
-
-type ln_vert_thin_2 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 590
-integer beginy = 36
-integer endx = 590
-integer endy = 1824
-end type
-
-type ln_vert_thin_3 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 1134
-integer beginy = 36
-integer endx = 1134
-integer endy = 1824
-end type
-
-type ln_vert_thin_4 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 1403
-integer beginy = 36
-integer endx = 1403
-integer endy = 1824
-end type
-
-type ln_vert_thin_5 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 1952
-integer beginy = 36
-integer endx = 1952
-integer endy = 1824
-end type
-
-type ln_vert_thin_6 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 2222
-integer beginy = 36
-integer endx = 2222
-integer endy = 1824
-end type
-
-type ln_vert_thick_1 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 6
-integer beginx = 864
-integer beginy = 36
-integer endx = 864
-integer endy = 1820
-end type
-
-type ln_vert_thick_2 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 7
-integer beginx = 1682
-integer beginy = 36
-integer endx = 1682
-integer endy = 1820
-end type
-
-type ln_horiz_thin_1 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 46
-integer beginy = 236
-integer endx = 2501
-integer endy = 236
-end type
-
-type ln_horiz_thin_2 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 46
-integer beginy = 436
-integer endx = 2501
-integer endy = 436
-end type
-
-type ln_horiz_thick_1 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 6
-integer beginx = 46
-integer beginy = 636
-integer endx = 2496
-integer endy = 636
-end type
-
-type ln_horiz_thin_3 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 46
-integer beginy = 832
-integer endx = 2501
-integer endy = 832
-end type
-
-type ln_horiz_thin_4 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 46
-integer beginy = 1028
-integer endx = 2501
-integer endy = 1028
-end type
-
-type ln_horiz_thick_2 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 7
-integer beginx = 46
-integer beginy = 1228
-integer endx = 2496
-integer endy = 1228
-end type
-
-type ln_horiz_thin_5 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 46
-integer beginy = 1424
-integer endx = 2501
-integer endy = 1424
-end type
-
-type ln_horiz_thin_6 from line within w_sudoku_base
-long linecolor = 33554432
-integer linethickness = 4
-integer beginx = 46
-integer beginy = 1620
-integer endx = 2501
-integer endy = 1620
+integer width = 2453
+integer height = 1786
 end type
 
 type cb_switch from commandbutton within w_sudoku_base
@@ -1706,7 +1505,7 @@ Close(Parent)
 end event
 
 type cb_options from commandbutton within w_sudoku_base
-integer x = 1024
+integer x = 1170
 integer y = 2024
 integer width = 293
 integer height = 112
@@ -1721,5 +1520,32 @@ string text = "O&ptions"
 end type
 
 event clicked;Open(w_options)
+end event
+
+type cb_load_hardest from commandbutton within w_sudoku_base
+boolean visible = false
+integer x = 1330
+integer y = 2024
+integer width = 439
+integer height = 112
+integer taborder = 50
+integer textsize = -10
+integer weight = 400
+fontcharset fontcharset = ansi!
+fontpitch fontpitch = variable!
+fontfamily fontfamily = swiss!
+string facename = "Tahoma"
+boolean enabled = false
+string text = "Loa&d Hardest"
+end type
+
+event clicked;// Load one specific hardest puzzle - this button only visible if debug is on
+
+string lsPathName
+
+lsPathName = gsCurrentDirectory + "\hardest-inkala.sud"
+
+wf_open_file(lsPathName)
+
 end event
 

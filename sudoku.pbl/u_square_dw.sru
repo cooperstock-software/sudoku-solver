@@ -259,6 +259,7 @@ this.SetFocus()
 end event
 
 type dw_1 from datawindow within u_square_dw
+string tag = "MAIN"
 integer width = 265
 integer height = 192
 integer taborder = 10
@@ -270,12 +271,16 @@ end type
 
 event clicked;// Handle a click on st_result or one of the ist_digits digits
 
-if dwo.Type = "text" then
-	if dwo.Tag = "RESULT" then
-		Parent.TriggerEvent("ue_bnclicked")
-	else
+boolean done
+
+if dwo.Type = "text" then 
+	if dwo.Tag <> "RESULT" then
 		uf_click(dwo.Text)
+		done = TRUE
 	end if
+end if
+if NOT done then
+	Parent.TriggerEvent("ue_bnclicked")
 end if
 
 
@@ -294,14 +299,19 @@ end if
 return // either handled, or text object not clicked on, or did goto label below
 
 DO_RESULT:
-// On a double-click on the result digit, if it's not part of the original puzzle (not bold), go back to the 1-iiRowsCols digits.
+// On a double-click on the result digit, if it's not part of the original puzzle (not bold), 
+//    clear it and go back to the 1-iiRowsCols digits.
 // Don't show any disallowed digits as bold (but leave non-bold ones from before as non-bold).
+// NOTE: This should also work on an original digit if we haven't started, but I couldn't get that to work:
+//           after doing that, pressing a digit again in the square did nothing, until you clicked into another square then back
+//           into the same square!
 
 if uf_is_result_original() then return
 
 int i
 
 idwo.st_result.Text = ""
+
 uf_show_digits()
 
 for i = 1 to iiRowsCols

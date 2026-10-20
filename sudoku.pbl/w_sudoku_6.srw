@@ -51,12 +51,12 @@ wf_open()
 end event
 
 type cb_step from w_sudoku_base`cb_step within w_sudoku_6
-integer x = 759
+integer x = 786
 integer y = 1312
 end type
 
 type cb_help from w_sudoku_base`cb_help within w_sudoku_6
-integer x = 1422
+integer x = 1449
 integer y = 1472
 end type
 
@@ -66,16 +66,17 @@ integer y = 1472
 end type
 
 type cb_load from w_sudoku_base`cb_load within w_sudoku_6
-integer x = 1422
+integer x = 1449
 integer y = 1312
 end type
 
 type cb_save from w_sudoku_base`cb_save within w_sudoku_6
-integer x = 1083
+integer x = 1111
 integer y = 1312
 end type
 
 type cb_solve from w_sudoku_base`cb_solve within w_sudoku_6
+integer x = 507
 integer y = 1312
 end type
 
@@ -84,85 +85,21 @@ integer y = 1312
 end type
 
 type r_1 from w_sudoku_base`r_1 within w_sudoku_6
-integer width = 1641
-integer height = 1196
-end type
-
-type ln_vert_thin_1 from w_sudoku_base`ln_vert_thin_1 within w_sudoku_6
-integer endy = 1224
-end type
-
-type ln_vert_thin_2 from w_sudoku_base`ln_vert_thin_2 within w_sudoku_6
-integer endy = 1224
-end type
-
-type ln_vert_thin_3 from w_sudoku_base`ln_vert_thin_3 within w_sudoku_6
-integer endy = 1224
-end type
-
-type ln_vert_thin_4 from w_sudoku_base`ln_vert_thin_4 within w_sudoku_6
-integer endy = 1224
-end type
-
-type ln_vert_thin_5 from w_sudoku_base`ln_vert_thin_5 within w_sudoku_6
-boolean visible = false
-end type
-
-type ln_vert_thin_6 from w_sudoku_base`ln_vert_thin_6 within w_sudoku_6
-boolean visible = false
-end type
-
-type ln_vert_thick_1 from w_sudoku_base`ln_vert_thick_1 within w_sudoku_6
-integer endy = 1224
-end type
-
-type ln_vert_thick_2 from w_sudoku_base`ln_vert_thick_2 within w_sudoku_6
-integer endy = 1224
-end type
-
-type ln_horiz_thin_1 from w_sudoku_base`ln_horiz_thin_1 within w_sudoku_6
-integer endx = 1682
-end type
-
-type ln_horiz_thin_2 from w_sudoku_base`ln_horiz_thin_2 within w_sudoku_6
-integer linethickness = 6
-integer endx = 1682
-end type
-
-type ln_horiz_thick_1 from w_sudoku_base`ln_horiz_thick_1 within w_sudoku_6
-integer linethickness = 4
-integer endx = 1678
-end type
-
-type ln_horiz_thin_3 from w_sudoku_base`ln_horiz_thin_3 within w_sudoku_6
-integer linethickness = 6
-integer endx = 1682
-end type
-
-type ln_horiz_thin_4 from w_sudoku_base`ln_horiz_thin_4 within w_sudoku_6
-integer endx = 1682
-end type
-
-type ln_horiz_thick_2 from w_sudoku_base`ln_horiz_thick_2 within w_sudoku_6
-boolean visible = false
-end type
-
-type ln_horiz_thin_5 from w_sudoku_base`ln_horiz_thin_5 within w_sudoku_6
-boolean visible = false
-end type
-
-type ln_horiz_thin_6 from w_sudoku_base`ln_horiz_thin_6 within w_sudoku_6
-boolean visible = false
+integer width = 1639
+integer height = 1198
 end type
 
 type cb_switch from w_sudoku_base`cb_switch within w_sudoku_6
-integer x = 366
+integer x = 393
 integer y = 1472
 string text = "S&witch to 9x9 Sudoku"
 end type
 
 type cb_options from w_sudoku_base`cb_options within w_sudoku_6
-integer x = 1083
+integer x = 1111
 integer y = 1472
+end type
+
+type cb_load_hardest from w_sudoku_base`cb_load_hardest within w_sudoku_6
 end type
 

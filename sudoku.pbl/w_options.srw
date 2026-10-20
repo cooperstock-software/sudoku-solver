@@ -204,6 +204,7 @@ fontpitch fontpitch = variable!
 fontfamily fontfamily = swiss!
 string facename = "Tahoma"
 string text = "&Cancel"
+boolean cancel = true
 end type
 
 event clicked;// Close, abandoning changes
@@ -312,7 +313,7 @@ fontfamily fontfamily = swiss!
 string facename = "Tahoma"
 long textcolor = 33554432
 long backcolor = 67108864
-string text = "S&how small helper digits in each square after Start"
+string text = "S&how small helper digits in each square after starting"
 end type
 
 type cbx_use_c from checkbox within w_options
